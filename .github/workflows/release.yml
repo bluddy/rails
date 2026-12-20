@@ -42,6 +42,7 @@ jobs:
       - name: Pin tsdl-mixer and tsdl-image to Windows-compatible branches
         shell: bash
         run: |
+          opam option --global 'wrap-build-commands=[]' 'wrap-install-commands=[]' 'wrap-remove-commands=[]'
           opam pin add tsdl-mixer "git+https://github.com/bluddy/tsdl-mixer.git#fix-windows-dll-search" -y
           opam pin add tsdl-image "git+https://github.com/bluddy/tsdl-image.git#fix-windows-dll-search" -y
 
@@ -244,7 +245,9 @@ jobs:
         run: |
           brew install pkg-config sdl2 sdl2_mixer sdl2_ttf sdl2_image
           BREW_PREFIX="$(brew --prefix)"
-          echo "PKG_CONFIG_PATH=${BREW_PREFIX}/lib/pkgconfig:${BREW_PREFIX}/opt/sdl2/lib/pkgconfig:${BREW_PREFIX}/opt/sdl2_mixer/lib/pkgconfig:${BREW_PREFIX}/opt/sdl2_ttf/lib/pkgconfig:${BREW_PREFIX}/opt/sdl2_image/lib/pkgconfig:${PKG_CONFIG_PATH:-}" >> "$GITHUB_ENV"
+          export PKG_CONFIG_PATH="${BREW_PREFIX}/lib/pkgconfig:${BREW_PREFIX}/opt/sdl2/lib/pkgconfig:${BREW_PREFIX}/opt/sdl2_mixer/lib/pkgconfig:${BREW_PREFIX}/opt/sdl2_ttf/lib/pkgconfig:${BREW_PREFIX}/opt/sdl2_image/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+          echo "PKG_CONFIG_PATH=${PKG_CONFIG_PATH}" >> "$GITHUB_ENV"
+          pkg-config --exists --print-errors SDL2_mixer SDL2_ttf SDL2_image
 
       - name: Set up OCaml
         uses: ocaml/setup-ocaml@v3
@@ -260,6 +263,7 @@ jobs:
       - name: Pin tsdl-mixer and tsdl-image to Windows-compatible branches
         shell: bash
         run: |
+          opam option --global 'wrap-build-commands=[]' 'wrap-install-commands=[]' 'wrap-remove-commands=[]'
           opam pin add tsdl-mixer "git+https://github.com/bluddy/tsdl-mixer.git#fix-windows-dll-search" -y
           opam pin add tsdl-image "git+https://github.com/bluddy/tsdl-image.git#fix-windows-dll-search" -y
 
