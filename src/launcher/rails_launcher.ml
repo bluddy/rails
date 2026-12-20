@@ -657,6 +657,10 @@ let () =
       ]
   in
 
+  let root_layout =
+    L.make_clip ~scrollbar:true ~scrollbar_inside:false ~h:420 main_layout
+  in
+
   (* Button Actions *)
   W.on_button_release browse_btn ~release:(fun _ ->
       let start_dir =
@@ -728,6 +732,7 @@ let () =
 
   let shortcuts = Main.shortcuts_of_list [ Main.exit_on_escape ] in
   let board =
-    Main.of_layout ~shortcuts ~connections:[ c_data; c_rom; c_ar; c_audio ] main_layout
+    Main.of_layout ~shortcuts ~connections:[ c_data; c_rom; c_ar; c_audio ]
+      root_layout
   in
   Main.run board
