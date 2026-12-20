@@ -16,6 +16,7 @@ type key =
   | A | B | C | D | E | F | G | H | I | J | K | L | M | N | O | P
   | Q | R | S | T | U | V | W | X | Y | Z
   | K1 | K2 | K3 | K4 | K5 | K6 | K7 | K8 | K9 | K0
+  | Kp1 | Kp2 | Kp3 | Kp4 | Kp5 | Kp6 | Kp7 | Kp8 | Kp9 | Kp0
   | F1 | F2 | F3 | F4 | F5 | F6 | F7 | F8 | F9 | F10 | F11 | F12 | Enter | Space | Backspace
   | Left | Right | Up | Down | Escape
   [@@deriving show, eq]
@@ -48,17 +49,17 @@ let char_of_key ?(shift=false) key =
   | X -> 'X'
   | Y -> 'Y'
   | Z -> 'Z'
-  | K1 -> '1'
-  | K2 -> '2'
-  | K3 -> '3'
-  | K4 -> '4'
-  | K5 -> '5'
-  | K6 -> '6'
+  | K1 | Kp1 -> '1'
+  | K2 | Kp2 -> '2'
+  | K3 | Kp3 -> '3'
+  | K4 | Kp4 -> '4'
+  | K5 | Kp5 -> '5'
+  | K6 | Kp6 -> '6'
   | K7 when shift -> '&'
-  | K7 -> '7'
-  | K8 -> '8'
-  | K9 -> '9'
-  | K0 -> '0'
+  | K7 | Kp7 -> '7'
+  | K8 | Kp8 -> '8'
+  | K9 | Kp9 -> '9'
+  | K0 | Kp0 -> '0'
   | _ -> failwith "Not a letter"
   in
   if not shift then Char.lowercase_ascii c else c
@@ -69,7 +70,9 @@ let is_letter = function
   | _ -> false
 
 let is_number = function
-  | K1 | K2 | K3 | K4 | K5 | K6 | K7 | K8 | K9 | K0 -> true | _ -> false
+  | K1 | K2 | K3 | K4 | K5 | K6 | K7 | K8 | K9 | K0
+  | Kp1 | Kp2 | Kp3 | Kp4 | Kp5 | Kp6 | Kp7 | Kp8 | Kp9 | Kp0 -> true
+  | _ -> false
 
 let is_alphanumeric k = is_letter k || is_number k
 
@@ -170,6 +173,16 @@ let handle_key event (event_typ:Sdl.Event.enum) =
       | `K8 -> K8
       | `K9 -> K9
       | `K0 -> K0
+      | `Kp_1 -> Kp1
+      | `Kp_2 -> Kp2
+      | `Kp_3 -> Kp3
+      | `Kp_4 -> Kp4
+      | `Kp_5 -> Kp5
+      | `Kp_6 -> Kp6
+      | `Kp_7 -> Kp7
+      | `Kp_8 -> Kp8
+      | `Kp_9 -> Kp9
+      | `Kp_0 -> Kp0
       | `F1 -> F1
       | `F2 -> F2
       | `F3 -> F3
@@ -182,7 +195,7 @@ let handle_key event (event_typ:Sdl.Event.enum) =
       | `F10 -> F10
       | `F11 -> F11
       | `F12 -> F12
-      | `Return -> Enter
+      | `Return | `Kp_enter -> Enter
       | `Space -> Space
       | `Backspace -> Backspace
       | `Left -> Left

@@ -320,14 +320,14 @@ let handle_event (s:State.t) (v:t) (event:Event.t) ~(minimap:Utils.rect) =
   in
 
   let key_to_dir = function
-    | Event.Q -> Some Dir.UpLeft
-    | W | Up -> Some Up
-    | E -> Some UpRight
-    | A | Left -> Some Left
-    | D | Right -> Some Right
-    | Z -> Some DownLeft
-    | S | Down -> Some Down
-    | C -> Some DownRight
+    | Event.Q | Kp7 -> Some Dir.UpLeft
+    | W | Up | Kp8 -> Some Up
+    | E | Kp9 -> Some UpRight
+    | A | Left | Kp4 -> Some Left
+    | D | Right | Kp6 -> Some Right
+    | Z | Kp1 -> Some DownLeft
+    | S | Down | Kp2 -> Some Down
+    | C | Kp3 -> Some DownRight
     | _ -> None
   in
   let player_idx = C.player in
