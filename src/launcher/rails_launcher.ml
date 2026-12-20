@@ -737,4 +737,13 @@ let () =
     Main.of_layout ~shortcuts ~connections:[ c_data; c_rom; c_ar; c_audio ]
       root_layout
   in
-  Main.run board
+  let icon_set = ref false in
+  let before_display () =
+    if not !icon_set then begin
+      icon_set := true;
+      match Tsdl.Sdl.get_window_from_id 1 with
+      | Ok win -> Engine.Renderer.set_window_icon win
+      | Error _ -> ()
+    end
+  in
+  Main.run ~before_display board

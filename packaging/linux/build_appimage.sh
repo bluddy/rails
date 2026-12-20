@@ -46,6 +46,7 @@ echo "==> Copying desktop file and icons..."
 cp "${ROOT_DIR}/packaging/rails.desktop" "$APP_DIR/rails.desktop"
 cp "${ROOT_DIR}/packaging/rails.png" "$APP_DIR/rails.png"
 cp "${ROOT_DIR}/packaging/rails.png" "$APP_DIR/.DirIcon"
+cp "${ROOT_DIR}/packaging/rails.png" "$APP_DIR/usr/share/rails/rails.png"
 
 echo "==> Creating AppRun..."
 cat << 'EOF' > "$APP_DIR/AppRun"

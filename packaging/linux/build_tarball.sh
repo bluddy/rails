@@ -37,6 +37,9 @@ fi
 
 cp "${ROOT_DIR}/packaging/PUT_ORIGINAL_GAME_FILES_HERE.txt" "$STAGE_DIR/rails/data/"
 cp "${ROOT_DIR}/packaging/README_RELEASE.txt" "$STAGE_DIR/rails/README.txt"
+if [ -f "${ROOT_DIR}/packaging/rails.png" ]; then
+    cp "${ROOT_DIR}/packaging/rails.png" "$STAGE_DIR/rails/"
+fi
 
 tar -czf "$OUTPUT_TAR" -C "$STAGE_DIR" rails
 rm -rf "$STAGE_DIR"

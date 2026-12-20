@@ -80,6 +80,9 @@ EOF
 if [ -f "${ROOT_DIR}/packaging/rails.icns" ]; then
     cp "${ROOT_DIR}/packaging/rails.icns" "$RESOURCES_DIR/rails.icns"
 fi
+if [ -f "${ROOT_DIR}/packaging/rails.png" ]; then
+    cp "${ROOT_DIR}/packaging/rails.png" "$RESOURCES_DIR/rails.png"
+fi
 
 # Copy and fix dylibs if running on macOS with dylibbundler or Homebrew
 if command -v dylibbundler >/dev/null 2>&1; then

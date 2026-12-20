@@ -46,6 +46,43 @@ let ega_shader_for_height h =
   else if h <= 1440 then "ega-1440p"
   else "ega-4k"
 
+let set_window_icon window =
+  let path =
+    let p1 = Paths.find_asset_file "rails.png" in
+    if Sys.file_exists p1 then Some p1
+    else if Sys.file_exists "packaging/rails.png" then Some "packaging/rails.png"
+    else None
+  in
+  match path with
+  | None -> ()
+  | Some p -> (
+      try
+        let img = ImageLib_unix.openfile p in
+        let w = img.Image.width and h = img.Image.height in
+        let ba =
+          Bigarray.Array1.create Bigarray.int8_unsigned Bigarray.c_layout
+            (w * h * 4)
+        in
+        for y = 0 to h - 1 do
+          for x = 0 to w - 1 do
+            Image.read_rgba img x y (fun r g b a ->
+                let idx = (y * w + x) * 4 in
+                ba.{idx} <- r;
+                ba.{idx + 1} <- g;
+                ba.{idx + 2} <- b;
+                ba.{idx + 3} <- a)
+          done
+        done;
+        match
+          Sdl.create_rgb_surface_from ba ~w ~h ~depth:32 ~pitch:(w * 4)
+            0x000000FFl 0x0000FF00l 0x00FF0000l 0xFF000000l
+        with
+        | Ok surf ->
+            Sdl.set_window_icon window surf;
+            Sdl.free_surface surf
+        | Error _ -> ()
+      with _ -> ())
+
 let create ?zoom ?(adjust_ar = false) ?(shader = No_shader) w h =
   Sdl.init Sdl.Init.video |> get_exn;
   (* Desktop resolution, for auto zoom / auto shader selection *)
@@ -97,6 +134,7 @@ let create ?zoom ?(adjust_ar = false) ?(shader = No_shader) w h =
   Sdl.gl_set_attribute Sdl.Gl.context_minor_version 3 |> ignore;
 
   let window = Sdl.create_window ~w:out_w ~h:out_h "Open Railroad Tycoon" Sdl.Window.(opengl + shown) |> get_exn in
+  set_window_icon window;
   let _ctx = Sdl.gl_create_context window |> get_exn in
   Sdl.gl_set_swap_interval 1 |> ignore;
 

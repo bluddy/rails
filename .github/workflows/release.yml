@@ -33,6 +33,9 @@ jobs:
         with:
           ocaml-compiler: 5.2.x
 
+      - name: Disable opam build sandbox on macOS
+        run: opam option --global 'wrap-build-commands=[]'
+
       # tsdl-mixer 0.6 on opam has NO Windows DLL support: its library lookup
       # matches only on Build_config.system and hardcodes libSDL2_mixer-2.0.so.0
       # on non-macOS, so Windows builds fail at startup with
@@ -42,7 +45,6 @@ jobs:
       - name: Pin tsdl-mixer and tsdl-image to Windows-compatible branches
         shell: bash
         run: |
-          opam option --global 'wrap-build-commands=[]' 'wrap-install-commands=[]' 'wrap-remove-commands=[]'
           opam pin add tsdl-mixer "git+https://github.com/bluddy/tsdl-mixer.git#fix-windows-dll-search" -y
           opam pin add tsdl-image "git+https://github.com/bluddy/tsdl-image.git#fix-windows-dll-search" -y
           opam pin add nuked-opl3 "git+https://github.com/bluddy/ocaml-nuked-opl3.git" -y
@@ -101,9 +103,14 @@ jobs:
         with:
           ocaml-compiler: 5.2.x
 
+      - name: Disable opam build sandbox on macOS
+        run: opam option --global 'wrap-build-commands=[]'
+
       - name: Install system dependencies (depexts)
         shell: bash
         run: |
+          opam pin add nuked-opl3 "git+https://github.com/bluddy/ocaml-nuked-opl3.git" -n -y
+          opam pin add mt32emu "git+https://github.com/bluddy/ocaml-mt32emu.git" -n -y
           opam install . --depext-only -y
 
       - name: Configure MinGW SDL2 and pkg-config
@@ -258,6 +265,9 @@ jobs:
         with:
           ocaml-compiler: 5.2.x
 
+      - name: Disable opam build sandbox on macOS
+        run: opam option --global 'wrap-build-commands=[]'
+
       # tsdl-mixer 0.6 on opam has NO Windows DLL support: its library lookup
       # matches only on Build_config.system and hardcodes libSDL2_mixer-2.0.so.0
       # on non-macOS, so Windows builds fail at startup with
@@ -267,7 +277,6 @@ jobs:
       - name: Pin tsdl-mixer and tsdl-image to Windows-compatible branches
         shell: bash
         run: |
-          opam option --global 'wrap-build-commands=[]' 'wrap-install-commands=[]' 'wrap-remove-commands=[]'
           opam pin add tsdl-mixer "git+https://github.com/bluddy/tsdl-mixer.git#fix-windows-dll-search" -y
           opam pin add tsdl-image "git+https://github.com/bluddy/tsdl-image.git#fix-windows-dll-search" -y
           opam pin add nuked-opl3 "git+https://github.com/bluddy/ocaml-nuked-opl3.git" -y

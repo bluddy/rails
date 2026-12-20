@@ -39,6 +39,9 @@ cp "packaging/README_RELEASE.txt" "$STAGE_DIR/rails/README.txt"
 if [ -f "packaging/rails.ico" ]; then
     cp "packaging/rails.ico" "$STAGE_DIR/rails/"
 fi
+if [ -f "packaging/rails.png" ]; then
+    cp "packaging/rails.png" "$STAGE_DIR/rails/"
+fi
 
 # 1. Check if SDL2.dll already exists in MinGW sysroot
 for dir in \
