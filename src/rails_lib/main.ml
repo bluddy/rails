@@ -14,7 +14,7 @@ let dump = ref false
 let debugger = ref false
 let zoom = ref (None : int option)
 let adjust_ar = ref true
-let shader = ref Renderer.Default
+let shader = ref Renderer.No_shader
 let audio = ref true
 let debug_modules = ref []
 let list_modules = ref false
@@ -41,8 +41,13 @@ let arglist =
     "--load", Int (set_slot `LoadGame), "Load a save file";
     "--zoom", Int (fun x -> zoom := Some x), "Display zoom multiplier (default: largest that fits the screen)";
     "--no-adjust-ar", Clear adjust_ar, "Disable rectangular pixel aspect ratio adjustment";
-    "--shader", String (fun s -> shader := Renderer.Named s), "Shader name (default: EGA shader matched to screen size, looks in shaders/*.glsl)";
-    "--no-shader", Unit (fun () -> shader := Renderer.No_shader), "Disable shaders (raw pixels)";
+    "--shader", String (fun s ->
+        shader := match String.lowercase_ascii s with
+          | "auto" | "default" -> Renderer.Default
+          | "none" -> Renderer.No_shader
+          | _ -> Renderer.Named s),
+      "Shader from shaders/*.glsl, or 'auto' for screen-matched EGA shader (default: none)";
+    "--no-shader", Unit (fun () -> shader := Renderer.No_shader), "Disable shaders (raw pixels, default)";
     "--no-audio", Clear audio, "Disable audio";
     "--data-dir", String (fun s -> Unix.putenv "RAILS_DATA_DIR" s), "Path to directory containing game data files";
   ]

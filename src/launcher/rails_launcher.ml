@@ -25,7 +25,7 @@ type config = {
 let default_config =
   {
     data_dir = None;
-    shader = Default_shader;
+    shader = No_shader;
     zoom = None;
     adjust_ar = true;
     audio = true;
@@ -83,10 +83,10 @@ let shader_to_json = function
   | Named_shader s -> `String ("named:" ^ s)
 
 let shader_of_json = function
-  | `String "none" -> No_shader
+  | `String "default" | `String "auto" -> Default_shader
   | `String s when String.starts_with ~prefix:"named:" s ->
       Named_shader (String.sub s 6 (String.length s - 6))
-  | _ -> Default_shader
+  | _ -> No_shader
 
 let save_config cfg =
   try
@@ -175,8 +175,8 @@ let build_args cfg =
   | Some d when not (String.is_empty (String.trim d)) -> add2 "--data-dir" d
   | _ -> ());
   (match cfg.shader with
-  | Default_shader -> ()
-  | No_shader -> add "--no-shader"
+  | No_shader -> ()
+  | Default_shader -> add2 "--shader" "auto"
   | Named_shader name -> add2 "--shader" name);
   (match cfg.zoom with
   | Some z -> add2 "--zoom" (string_of_int z)
@@ -221,12 +221,12 @@ let () =
 
   (* Shader options *)
   let shader_choices =
-    [ Default_shader; No_shader ]
+    [ No_shader; Default_shader ]
     @ List.map (fun s -> Named_shader s) shaders
   in
   let shader_labels =
     Array.of_list
-      ([ "Default (Auto EGA shader)"; "None (Unfiltered pixels)" ]
+      ([ "None (Unfiltered pixels)"; "Auto (EGA shader)" ]
       @ shaders)
   in
   let shader_to_idx s =

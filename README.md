@@ -38,6 +38,9 @@ dune build
 ## Running
 
 ```bash
+# Launcher UI (recommended for configuring options)
+dune exec rails-launcher
+
 # New game
 dune exec rails
 
@@ -45,7 +48,7 @@ dune exec rails
 dune exec rails -- --load 0
 
 # With options
-dune exec rails -- --zoom 3 --shader crt-hyllian2 --adjust-ar
+dune exec rails -- --zoom 3 --shader crt-hyllian
 ```
 
 ### Command-line options
@@ -53,9 +56,10 @@ dune exec rails -- --zoom 3 --shader crt-hyllian2 --adjust-ar
 | Option | Description |
 |--------|-------------|
 | `--load N` | Load save slot 0–9 |
-| `--zoom N` | Display zoom, multiply the original 320x200 resolution (default: 3) |
-| `--shader NAME` | Shader from `shaders/*.glsl` (test, crt-hyllian, vga-1080p, etc.) |
-| `--adjust-ar` | Adjust aspect ratio (rectangular pixels like DOS)|
+| `--zoom N` | Display zoom multiplier (default: largest that fits the screen) |
+| `--shader NAME` | Shader from `shaders/*.glsl`, or `auto` for screen-matched EGA shader (default: none) |
+| `--no-shader` | Disable shaders (raw pixels, default) |
+| `--no-adjust-ar` | Disable rectangular pixel aspect ratio adjustment |
 | `--no-audio` | Disable audio playback |
 | `--data-dir PATH` | Custom path to folder containing original game data |
 | `--debug` | Enable global debug logging |
