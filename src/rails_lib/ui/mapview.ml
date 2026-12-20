@@ -732,12 +732,13 @@ let render win (s:State.t) (v:t) ~minimap ~build_station =
       (* Draw demand lines and supply cars *)
       let demand = Station.get_demand_exn station in
       let supply = Station.get_supply_exn station in
+      let complex_economy = B_options.complex_economy b.params.options in
       List.iter (fun good ->
         let n_freight = Freight.of_good good |> Freight.to_enum in
         let n_good = Freight.idx_of_good good in
         let x = x + n_good * 10 in
         let y = y + n_freight * 5 + 10 in
-        if Goods.Set.mem good demand then (
+        if complex_economy && Goods.Set.mem good demand then (
           R.draw_line win ~x1:x ~y1:y ~x2:(x+10) ~y2:y ~color:Ega.dgray);
         let y = y - 2 in
         let x = x + 2 in

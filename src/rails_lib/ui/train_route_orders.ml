@@ -138,13 +138,15 @@ let render win (s:State.t) (v:Train_report_d.train_route_orders) =
         34
         Goods.order
       in
-      let y = write ~x:258 ~y "Demands"; y + 8 in
-      ignore @@
-        Goods.Set.fold (fun good y ->
-          write ~x:258 ~y @@ Goods.show good;
-          y + 8)
-        demand
-      y
+      if B_options.complex_economy s.backend.params.options then begin
+        let y = write ~x:258 ~y "Demands"; y + 8 in
+        ignore @@
+          Goods.Set.fold (fun good y ->
+            write ~x:258 ~y @@ Goods.show good;
+            y + 8)
+          demand
+        y
+      end
 
   | _ -> ()
   end;

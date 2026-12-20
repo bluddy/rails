@@ -665,7 +665,9 @@ let handle_view_action_ player_idx (s:State.t) view_action v =
             sp "%s per mile" (M.print ~region:(B.get_region s.backend) info.cost);
         ]
         in
+        let complex_economy = B_options.complex_economy s.backend.params.options in
         let demand = match info.demand with
+          | _ when not complex_economy -> []
           | [] -> []
           | demand ->
               static_entry ~color:Ega.bcyan " Demands" ::
@@ -689,6 +691,7 @@ let handle_view_action_ player_idx (s:State.t) view_action v =
                 supply
         in
         let convert =
+          if not complex_economy then [] else
           List.filter_map (fun (good, _) ->
             match Goods.convert (B.get_region s.backend) good with
             | None -> None
@@ -1786,7 +1789,8 @@ let render (win:R.window) (s:State.t) v =
         render_main win s v;
         Menu.MsgBox.render win s modal.menu
     | StationReport(x, y) ->
-        Station_report.render win s (x,y) ~show_demand:true
+        Station_report.render win s (x,y)
+          ~show_demand:(B_options.complex_economy s.backend.params.options)
     | StationUpgrade{transition=Some t; _} ->
         Transition.render win t
     | StationUpgrade{transition=None; old_station; loc} ->

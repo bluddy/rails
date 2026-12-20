@@ -253,14 +253,14 @@ let has_override_hold v =
 let set_to_union_station v =
   update_with_info v (fun info -> Some {info with kind=`Terminal})
 
-let can_train_go dir (v:t) =
+let can_train_go ?(dispatcher_ops=true) dir (v:t) =
   (* Also returns whether we need to cancel override *)
   let signal = get_signal v dir in
   match signal with
     _, OverrideProceed -> true, `Cancel_override
   | _, OverrideHold -> false, `None
   | Go, _ -> true, `None
-  | Stop, _ -> false, `None
+  | Stop, _ -> not dispatcher_ops, `None
 
 let make_signaltower x y ~year player_idx =
   { loc=(x, y); year; info=None; player=player_idx; signals=default_signals}
@@ -398,9 +398,9 @@ let update_supply_demand tilemap params v =
     (* Check if we changed *)
     let demand2, msgs =
       Hashtbl.fold (fun goods amount ((demand, msgs) as old) ->
-        let has_demand = match goods with
-          | Goods.Mail when simple_economy -> amount >= min_demand_mail_simple
-          | _ -> amount >= min_demand
+        let has_demand =
+          if simple_economy then true
+          else amount >= min_demand
         in
         let had_demand = Goods.Set.mem goods info.demand in
         if has_demand && not had_demand then

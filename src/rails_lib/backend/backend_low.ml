@@ -156,7 +156,10 @@ module Train_update = struct
       let deliver_cargo () =
         let cars_delivered =
           List.map (fun car -> 
-            let delivered = Train.Car.get_amount car > 0 && Station.has_demand_for station car.good in
+            let delivered =
+              Train.Car.get_amount car > 0 &&
+              (B_options.simple_economy v.params.options || Station.has_demand_for station car.good)
+            in
             car, delivered)
           cars
         in
@@ -383,7 +386,8 @@ module Train_update = struct
     let dir, ui_msgs = compute_dir_to_dest v.graph in
     let station = Station_map.get_exn loc stations in
     (* Second check of this. No matter *)
-    let can_go, cancel_override = Station.can_train_go dir station in
+    let dispatcher_ops = B_options.dispatcher_ops v.params.options in
+    let can_go, cancel_override = Station.can_train_go ~dispatcher_ops dir station in
     if can_go then (
       let stations = match cancel_override with
         | `Cancel_override ->
@@ -583,7 +587,8 @@ module Train_update = struct
               (* This happens after we've already 'exited' *)
               let station = Station_map.get_exn loc v.stations in
               (* Check here as well to avoid expensive computation *)
-              let can_go, _ = Station.can_train_go dir station in
+              let dispatcher_ops = B_options.dispatcher_ops v.params.options in
+              let can_go, _ = Station.can_train_go ~dispatcher_ops dir station in
               if can_go then
                 let train, stations, active_stations, ui_msgs = _exit_station ~idx ~cycle v train stations track loc in
                 train, stations, None, active_stations, ui_msgs
