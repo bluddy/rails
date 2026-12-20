@@ -201,6 +201,20 @@ let check_city_buy_stock_offer x y player_idx station_type v =
 let _build_station ?(union_station=false) ?(rate_war=false) ((x,y) as loc) ?(sell_stock=false) station_type player_idx v =
   let is_ok = match check_build_station ~rate_war x y player_idx station_type v with `Ok -> true | _ -> false in
   if not is_ok then v else
+  match Station_map.get loc v.stations, station_type with
+  | Some existing, ((`Depot | `Station | `Terminal) as new_kind) when Station.is_proper_station existing ->
+      let track, _ = Trackmap.build_station v.track loc station_type in
+      let old_kind = match existing.info with Some info -> (info.kind :> Station.kind) | None -> `SignalTower in
+      let new_price = Station.price_of ~union_station station_type in
+      let old_price = Station.price_of ~union_station old_kind in
+      let cost = if M.(new_price > old_price) then M.(new_price - old_price) else M.zero in
+      let station = Station.update_with_info existing (fun info -> Some {info with kind=new_kind}) in
+      let stations = Station_map.add loc station v.stations in
+      ignore @@ Station.update_supply_demand v.map v.params station;
+      let players = Player.update v.players player_idx (Player.pay `StructuresEquipment cost) in
+      send_ui_msg v @@ StationBuilt{player_idx; loc};
+      [%up {v with players; stations; track}]
+  | _ ->
   let before = Scan.scan v.track loc player_idx in
   let track, build_new_track_dir = Trackmap.build_station v.track loc station_type in
   let after = Scan.scan track loc player_idx in

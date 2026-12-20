@@ -93,20 +93,30 @@ let build_track ?kind1 ?kind2 loc ~dir player_idx v =
 
 let check_build_station ((x, y) as loc) player_idx station_type v =
   if out_of_bounds loc v then `Illegal
-  else match get loc v with
-  | None -> `NoTrack
-  | Some ({kind=Track _;_} as t) when Owner.(t.player = player_idx) && Track.is_straight t ->
-       let range = Station.to_range station_type in
-       let match_fn j i = match get_xy j i v with
-         | Some {kind=Station(st);_} ->
-             let range2 = Station.to_range st in
-             let range = range + range2 in
-             abs (j - x) < range && abs (i - y) < range
-         | _ -> false
-       in
-       let station_test = Utils.scan x y ~range ~width:v.width ~height:v.height ~f:match_fn in
-       if Option.is_some station_test then `TooClose else `Ok
-  | _ -> `Illegal
+  else
+    let check_range () =
+      let range = Station.to_range station_type in
+      let match_fn j i = match get_xy j i v with
+        | Some {kind=Station(st);_} when j <> x || i <> y ->
+            let range2 = Station.to_range st in
+            let range = range + range2 in
+            abs (j - x) < range && abs (i - y) < range
+        | _ -> false
+      in
+      let station_test = Utils.scan x y ~range ~width:v.width ~height:v.height ~f:match_fn in
+      if Option.is_some station_test then `TooClose else `Ok
+    in
+    match get loc v with
+    | None -> `NoTrack
+    | Some ({kind=Track _;_} as t) when Owner.(t.player = player_idx) && Track.is_straight t ->
+        check_range ()
+    | Some ({kind=Station old_kind;_} as t)
+      when Owner.(t.player = player_idx)
+           && Stdlib.(old_kind <> station_type)
+           && Stdlib.(old_kind <> `SignalTower)
+           && Stdlib.(station_type <> `SignalTower) ->
+        check_range ()
+    | _ -> `Illegal
 
 let build_station v loc station_type =
   match get loc v with
@@ -120,6 +130,10 @@ let build_station v loc station_type =
       let station = {track with kind=Station(station_type)} in
       let v = set loc station v in
       v, build_new_track_dir
+  | Some ({kind=Station _; _} as t) ->
+      let station = {t with kind=Station(station_type)} in
+      let v = set loc station v in
+      v, None
   | _ -> assert false
 
   (* Check that a stretch of track is clear: tunnel or bridge
