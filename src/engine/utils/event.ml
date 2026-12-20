@@ -95,7 +95,7 @@ type t =
   | MouseMotion of {x: int; y: int; state: Buttons.t}
   | MouseButton of
       {x: int; y: int; clicks: int; button: mouse_button; down: bool}
-  | MouseWheel of {x: int; y: int}
+  | MouseWheel of {x: int; y: int; mouse_x: int; mouse_y: int}
   | Key of {repeat: int; key: key; modifiers: Modifiers.t; down:bool}
   | Quit
   | EventNotRelevant
@@ -252,7 +252,7 @@ let mouse_button event (event_typ:Sdl.Event.enum) ~zoom_x ~zoom_y =
   in
   MouseButton {x; y; clicks; button; down}
 
-let mouse_wheel event =
+let mouse_wheel event ~zoom_x ~zoom_y =
   let open Sdl.Event in
   let x = get event mouse_wheel_x in
   let y = get event mouse_wheel_y in
@@ -260,7 +260,10 @@ let mouse_wheel event =
   let x, y =
     if Stdlib.(dir = mouse_wheel_flipped) then -x, -y else x, y
   in
-  MouseWheel {x; y}
+  let _, (mx, my) = Sdl.get_mouse_state () in
+  let mouse_x = handle_zoom mx ~zoom:zoom_x in
+  let mouse_y = handle_zoom my ~zoom:zoom_y in
+  MouseWheel {x; y; mouse_x; mouse_y}
 
 let of_sdl event ~zoom_x ~zoom_y =
   let t = Sdl.Event.(enum (get event typ)) in
@@ -270,7 +273,7 @@ let of_sdl event ~zoom_x ~zoom_y =
   | `Mouse_motion ->
       mouse_motion event ~zoom_x ~zoom_y
   | `Mouse_wheel ->
-      mouse_wheel event
+      mouse_wheel event ~zoom_x ~zoom_y
   | `Key_down | `Key_up ->
       handle_key event t
   | `Quit -> Quit

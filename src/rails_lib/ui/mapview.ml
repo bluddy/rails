@@ -404,6 +404,24 @@ let handle_event (s:State.t) (v:t) (event:Event.t) ~(minimap:Utils.rect) =
         handle_key_zoom4 v key ~build
     | MouseButton {down=true; x; y; button; _} ->
         handle_mouse_button v x y button
+    | MouseWheel {y; mouse_x; mouse_y; _}
+      when mouse_x <= v.dims.x + v.dims.w && mouse_y >= v.dims.y ->
+        let v =
+          if y > 0 then
+            match v.zoom with
+            | Zoom1 -> flush_draw_buffer v; set_zoom def_zoom2 v
+            | Zoom2 _ -> flush_draw_buffer v; set_zoom def_zoom3 v
+            | Zoom3 _ -> set_zoom Zoom4 v
+            | Zoom4 -> v
+          else if y < 0 then
+            match v.zoom with
+            | Zoom4 -> flush_draw_buffer v; set_zoom def_zoom3 v
+            | Zoom3 _ -> flush_draw_buffer v; set_zoom def_zoom2 v
+            | Zoom2 _ -> set_zoom Zoom1 v
+            | Zoom1 -> v
+          else v
+        in
+        v, `NoAction
     | _ -> v, `NoAction
   in
   v, actions

@@ -442,60 +442,72 @@ module Train_roster = struct
 
 let player_idx = C.player
 
-let max_fit_trains v = v.dims.train_ui_train_area_h  / v.dims.train_ui_train_h
+let max_fit_trains v = (v.dims.train_ui_train_area_h - 1) / v.dims.train_ui_train_h
 
 let num_trains (s:State.t) = Trainmap.size @@ B.get_trains player_idx s.backend
 
+let effective_start (s:State.t) v =
+  let n = num_trains s in
+  let page_size = max_fit_trains v in
+  if n = 0 || page_size <= 0 then 0
+  else if v.train_ui_start >= n then ((n - 1) / page_size) * page_size
+  else max 0 v.train_ui_start
+
   (* Iterate over trains in train roster *)
 let iter (s:State.t) v f =
-  let max_draw_trains = min (max_fit_trains v) @@ (num_trains s) - v.train_ui_start in
+  let start = effective_start s v in
+  let max_draw_trains = min (max_fit_trains v) @@ (num_trains s) - start in
   let train_h = v.dims.train_ui_train_h in
   Iter.iter (fun i ->
-    f (v.dims.train_ui.y + 1 + (i + 1) * train_h) (v.train_ui_start + i)
+    f (v.dims.train_ui.y + 1 + (i + 1) * train_h) (start + i)
   )
   Iter.(0 -- (max_draw_trains - 1))
 
-let prev_page_exists v = v.train_ui_start > 0
+let prev_page_exists (s:State.t) v = effective_start s v > 0
 
-let prev_page_start v =
-  if v.train_ui_start = 0 then None
+let prev_page_start (s:State.t) v =
+  let cur = effective_start s v in
+  if cur <= 0 then None
   else
-    let start = v.train_ui_start - max_fit_trains v in
-    min 0 start |> Option.some
+    let start = cur - max_fit_trains v in
+    max 0 start |> Option.some
 
 let next_page_exists (s:State.t) v =
-  let start = v.train_ui_start + max_fit_trains v in
+  let start = effective_start s v + max_fit_trains v in
   start < num_trains s
 
 let next_page_start (s:State.t) v =
-  let start = v.train_ui_start + max_fit_trains v in
+  let start = effective_start s v + max_fit_trains v in
   if start >= num_trains s then None
   else Some start
 
-let num_pages (s:State.t) v = (num_trains s) / (max_fit_trains v) + 1
+let num_pages (s:State.t) v =
+  let page_size = max_fit_trains v in
+  max 1 ((num_trains s + page_size - 1) / page_size)
 
-let cur_page v = v.train_ui_start / (max_fit_trains v) + 1
+let cur_page (s:State.t) v = effective_start s v / (max_fit_trains v) + 1
 
 let handle_event (s:State.t) v event =
   let ui_train_find f =
+    let start = effective_start s v in
     let train_h = v.dims.train_ui_train_h in
-    let max_draw_trains = min (max_fit_trains v) (num_trains s - v.train_ui_start) in
+    let max_draw_trains = min (max_fit_trains v) (num_trains s - start) in
     Iter.find (fun i ->
-      f (v.dims.train_ui.y + 1 + (i + 1) * train_h) (v.train_ui_start + i)
+      f (v.dims.train_ui.y + 1 + (i + 1) * train_h) (start + i)
     )
     Iter.(0 -- (max_draw_trains - 1))
   in
   match event with
   | Event.MouseButton {x; y; button; down=true; _} when
       x > v.dims.train_ui.x && y > v.dims.train_ui.y ->
-        if y > v.dims.train_ui.y + v.dims.train_ui_train_area_h then
+        if y >= v.dims.train_ui.y + v.dims.train_ui_train_area_h then
           (* Handle next/prev buttons *)
           let v =
-            if x < v.dims.train_ui.x + 8 then
-              let train_ui_start = Option.get_or ~default:v.train_ui_start @@ next_page_start s v in
+            if x < v.dims.train_ui.x + 12 then
+              let train_ui_start = Option.get_or ~default:(effective_start s v) @@ prev_page_start s v in
               [%up {v with train_ui_start}]
-            else if x > v.dims.train_ui.x + v.dims.train_ui.w - 6 then 
-              let train_ui_start = Option.get_or ~default:v.train_ui_start @@ prev_page_start v in
+            else if x >= v.dims.train_ui.x + v.dims.train_ui.w - 12 then
+              let train_ui_start = Option.get_or ~default:(effective_start s v) @@ next_page_start s v in
               [%up {v with train_ui_start}]
             else
               v
@@ -514,6 +526,19 @@ let handle_event (s:State.t) v event =
           in
           v, action
 
+  | Event.MouseWheel {y; mouse_x; mouse_y; _} when
+      mouse_x > v.dims.train_ui.x && mouse_y > v.dims.train_ui.y ->
+        let next =
+          if y < 0 then next_page_start s v
+          else if y > 0 then prev_page_start s v
+          else None
+        in
+        let v = match next with
+          | Some train_ui_start -> [%up {v with train_ui_start}]
+          | None -> v
+        in
+        v, `NoAction
+
   | _ -> v, `NoAction
 
 let draw win (s:State.t) v =
@@ -529,13 +554,13 @@ let draw win (s:State.t) v =
       draw_vline win ~x:(x+1) ~y1:(y+1) ~y2:(y+3) ~color;
       R.draw_point win ~x:(x+2) ~y:(y+2) ~color
     in
-    let color = if prev_page_exists v then Ega.bgreen else Ega.gray in
+    let color = if prev_page_exists s v then Ega.bgreen else Ega.gray in
     draw_larrow color (x+4) y;
     let color = if next_page_exists s v then Ega.bgreen else Ega.gray in
     draw_rarrow color (v.dims.train_ui.x + v.dims.train_ui.w - 6) y;
   in
   draw_arrows v.dims.train_ui.x (v.dims.train_ui.y + v.dims.train_ui_train_area_h);
-  let num_pages, cur_page = num_pages s v, cur_page v in
+  let num_pages, cur_page = num_pages s v, cur_page s v in
   let page_s = Printf.sprintf "%d of %d" cur_page num_pages in
   Fonts.Render.write win s.fonts ~color:Ega.white ~idx:`Tiny page_s ~x:(v.dims.train_ui.x + 22)
     ~y:(v.dims.train_ui.y + v.dims.train_ui_train_area_h);

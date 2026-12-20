@@ -254,7 +254,7 @@ let remove_goods_in_all_trains remove_goods v =
 
 let subrange start ~num v =
   let start = Id.to_int start in
-  if start < size v - 1 || num <= 0 then Iter.empty, `First, `Last else
+  if start >= size v || start < 0 || num <= 0 then Iter.empty, `First, `Last else
   let end_ = min (start + num - 1) (size v - 1) in
   let first = if start = 0 then `First else `NotFirst in
   let last = if end_ >= size v - 1 then `Last else `NotLast in

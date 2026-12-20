@@ -21,9 +21,14 @@ let train_h = 19
 let create ?start_id (s:State.t) =
   let player_idx = C.player in
   let trains = B.get_trains player_idx s.backend in
+  let size = Trainmap.size trains in
   let start_id = match start_id with
     | None -> Trainmap.first_train trains
-    | Some id -> id
+    | Some id ->
+        let idx = Train.Id.to_int id in
+        if size = 0 || idx < 0 then Trainmap.first_train trains
+        else if idx >= size then Train.Id.of_int (((size - 1) / num_trains) * num_trains)
+        else id
   in
   let _, first, last = Trainmap.subrange start_id ~num:num_trains trains in
   let prev_button = match first with `NotFirst -> true | _ -> false in
@@ -118,13 +123,14 @@ let handle_event v (s:State.t) (event:Event.t) =
   let action = match event with
   | MouseButton {x; y; button=`Left; down=true; _} ->
     if y <= heading_h then `Exit else
-    if v.prev_button && x > 30 && x < 60 && y > 190 then `Prev else
-    if v.next_button && x > 260 && x < 290 && y > 190 then `Next else
+    if v.prev_button && x >= 30 && x < 60 && y >= 190 then `Prev else
+    if v.next_button && x >= 260 && x < 290 && y >= 190 then `Next else
     let is_none x = match x with `None -> true | _ -> false in
-    let choice, y_end = Trainmap.foldi (fun i ((choice, y_end) as acc) _ ->
-      if is_none choice && y <= y_end then (`OpenTrain i, y_end + train_h) else acc)
-      ~init:(`None, heading_h + 1 + train_h) @@
-      Player.get_trains player
+    let range, _, _ = Trainmap.subrange v.start_id ~num:num_trains (Player.get_trains player) in
+    let choice, y_end = Iter.fold (fun ((choice, y_end) as acc) i ->
+      if is_none choice && y <= y_end then (`OpenTrain (Train.Id.of_int i), y_end + train_h) else acc)
+      (`None, heading_h + 1 + train_h)
+      range
     in
     let choice = if is_none choice && y > y_end then `Exit else choice in
     choice
@@ -133,10 +139,10 @@ let handle_event v (s:State.t) (event:Event.t) =
   in
   match action with
   | `Next ->
-      let start_id = Train.Id.to_int v.start_id + 8 |> Train.Id.of_int in
+      let start_id = Train.Id.to_int v.start_id + num_trains |> Train.Id.of_int in
       create ~start_id s, `None
   | `Prev ->
-      let start_id = Train.Id.to_int v.start_id - 8 |> Train.Id.of_int in
+      let start_id = max 0 (Train.Id.to_int v.start_id - num_trains) |> Train.Id.of_int in
       create ~start_id s, `None
   | _ -> v, action
 
