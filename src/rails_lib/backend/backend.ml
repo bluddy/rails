@@ -199,7 +199,7 @@ let check_city_buy_stock_offer x y player_idx station_type v =
   check_city_buy_stock_offer_inner_ player_idx station_type ~city_loc ~num_stations_at_city v
 
 let _build_station ?(union_station=false) ?(rate_war=false) ((x,y) as loc) ?(sell_stock=false) station_type player_idx v =
-  let is_ok = match check_build_station ~rate_war x y player_idx station_type v with `Ok -> true | _ -> false in
+  let is_ok = match check_build_station ~union_station ~rate_war x y player_idx station_type v with `Ok -> true | _ -> false in
   if not is_ok then v else
   match Station_map.get loc v.stations, station_type with
   | Some existing, ((`Depot | `Station | `Terminal) as new_kind) when Station.is_proper_station existing ->
@@ -386,7 +386,7 @@ let _handle_rate_war_union_station player_idx loc v =
   | Some ai_idx ->
     match (if Stock_market.controls_company player_idx ~target:ai_idx v.stocks then `UnionStation else `RateWar) with
     | `RateWar ->
-      let v = _build_station loc `Station player_idx v in
+      let v = _build_station ~rate_war:true loc `Station player_idx v in
       let stations = Station_map.update loc Station.set_rate_war v.stations in
       let ai = Ai.set_city_rate_war city v.ai in
       let msg = Ui_msg.RateWarDeclared{player_idx; other_player_idx=ai_idx; station=loc} in
