@@ -33,6 +33,7 @@ let asset_search_dirs () =
     exe_dir;
     Filename.concat (Filename.concat exe_dir "..") "share/rails";
     Filename.concat (Filename.concat exe_dir "..") "share/games/rails";
+    Filename.concat (Filename.concat exe_dir "..") "Resources";
   ] in
   List.uniq ~eq:String.equal (env_dir @ static_dirs)
 
@@ -98,6 +99,7 @@ let data_search_dirs () =
       Some "./data";
       Some (Filename.concat exe_dir "data");
       Some (Filename.concat (Filename.concat exe_dir "..") "share/rails/data");
+      Some (Filename.concat (Filename.concat exe_dir "..") "Resources/data");
       user_data_dir ();
     ]
   in

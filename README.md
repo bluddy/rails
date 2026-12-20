@@ -61,7 +61,9 @@ dune exec rails -- --zoom 3 --shader crt-hyllian
 | `--no-shader` | Disable shaders (raw pixels, default) |
 | `--no-adjust-ar` | Disable rectangular pixel aspect ratio adjustment |
 | `--no-audio` | Disable audio playback |
+| `--audio-backend MODE` | Audio backend: `auto` (default: MT-32 → OPL2), `mt32`, or `opl2` |
 | `--data-dir PATH` | Custom path to folder containing original game data |
+| `--rom-dir PATH` | Custom path to folder containing MT-32 ROMs (`MT32_CONTROL.ROM`, `MT32_PCM.ROM`) |
 | `--debug` | Enable global debug logging |
 | `--debug-module MOD` | Enable debug logging for specific module(s) (comma-separated, e.g. `train,backend`) |
 | `--list-debug-modules` | List all available logging modules and exit |

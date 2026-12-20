@@ -19,8 +19,10 @@ COMMAND-LINE OPTIONS:
   --no-shader            Disable shaders (raw pixels, default)
   --no-adjust-ar         Disable rectangular pixel aspect ratio adjustment
   --no-audio             Disable sound and music
+  --audio-backend MODE   Audio backend: auto (MT-32 -> OPL2), mt32, or opl2
   --load N               Load save slot N (0-9)
   --data-dir PATH        Custom path to original game data files
+  --rom-dir PATH         Custom path to MT-32 ROM files
   --debug                Enable global debug logging
   --debug-module M       Enable debug logging for specific module(s) (e.g. train,backend)
   --list-debug-modules   List all available logging modules and exit
