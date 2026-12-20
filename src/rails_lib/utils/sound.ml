@@ -28,19 +28,19 @@ module Sound = struct
     Random.choose_return [Delivery_bell_high; Delivery_bell_low; Delivery_bell_mid; Delivery_bell_very_low] r
 
   let fx_of_sound = function
-    | Delivery_bell_very_low -> 4
+    | Delivery_bell_very_low -> 3
     | Delivery_bell_low -> 5
     | Delivery_bell_mid -> 6
     | Delivery_bell_high -> 7
-    | Track_build -> 9
-    | Track_remove -> 10
-    | Station_build -> 11
+    | Track_build -> 10
+    | Track_remove -> 11
+    | Station_build -> 14
     | Train_woosh -> 13
-    | Train_horn -> 14
-    | Train_horn_short -> 15
+    | Train_horn -> 15
+    | Train_horn_short -> 22
     | Train_horn_long -> 16
-    | Train_horn_very_long -> 17
-    | Train_horn_double -> 20
+    | Train_horn_very_long -> 21
+    | Train_horn_double -> 15
 
   module Map = Map.Make(struct type nonrec t = t let compare = compare end)
 
