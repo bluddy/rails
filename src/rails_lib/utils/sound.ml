@@ -38,7 +38,7 @@ module Sound = struct
     | Train_woosh -> 13
     | Train_horn -> 15
     | Train_horn_short -> 22
-    | Train_horn_long -> 16
+    | Train_horn_long -> 21
     | Train_horn_very_long -> 21
     | Train_horn_double -> 15
 
@@ -67,7 +67,7 @@ module Music = struct
   let fx_of_music = function
     | Main_theme -> Some 2
     | End_period_song_main -> Some 8
-    | Broker -> Some 18
+    | Broker -> Some 16
     | End_period_short_1 | End_period_short_2 | End_period_short_3 | End_period_short_4 -> Some 19
     | Anim_bridge_metal | Anim_bridge_wood | Anim_train_sink -> None
 
