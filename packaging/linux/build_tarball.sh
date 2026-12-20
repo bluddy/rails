@@ -22,8 +22,8 @@ if [ -f "$LAUNCHER_PATH" ]; then
 fi
 
 cp -r "${ROOT_DIR}/shaders" "$STAGE_DIR/rails/"
-cp -r "${ROOT_DIR}/sound" "$STAGE_DIR/rails/"
-cp -r "${ROOT_DIR}/music" "$STAGE_DIR/rails/"
+if [ -d "${ROOT_DIR}/sound" ]; then cp -r "${ROOT_DIR}/sound" "$STAGE_DIR/rails/"; fi
+if [ -d "${ROOT_DIR}/music" ]; then cp -r "${ROOT_DIR}/music" "$STAGE_DIR/rails/"; fi
 
 if [ -f "${ROOT_DIR}/data/FONTS.RR" ]; then
     cp "${ROOT_DIR}/data/FONTS.RR" "$STAGE_DIR/rails/data/"

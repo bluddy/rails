@@ -409,19 +409,16 @@ let () =
   (* Audio backend options (MT-32 only available when ROMs are found) *)
   let audio_options ~roms_ok =
     if roms_ok then
-      ( [ Audio_auto; Audio_mt32; Audio_opl2; Audio_ogg ],
+      ( [ Audio_auto; Audio_mt32; Audio_opl2 ],
         [|
-          "Auto (MT-32 -> OPL2 -> Recorded)";
+          "Auto (MT-32 -> OPL2)";
           "MT-32 (Munt)";
           "OPL2 (AdLib / Nuked-OPL3)";
-          "Recorded (.ogg / Amiga)";
         |] )
     else
-      ( [ Audio_auto; Audio_opl2; Audio_ogg ],
+      ( [ Audio_opl2 ],
         [|
-          "Auto (OPL2 -> Recorded)";
           "OPL2 (AdLib / Nuked-OPL3)";
-          "Recorded (.ogg / Amiga)";
         |] )
   in
   let audio_to_idx choices b =
@@ -489,8 +486,8 @@ let () =
 
   let make_audio_select ~roms_ok =
     let choices, labels = audio_options ~roms_ok in
-    if not roms_ok && (match !state.audio_backend with Audio_mt32 -> true | _ -> false) then
-      state := { !state with audio_backend = Audio_auto };
+    if not roms_ok && (match !state.audio_backend with Audio_mt32 | Audio_ogg -> true | _ -> false) then
+      state := { !state with audio_backend = Audio_opl2 };
     let idx = audio_to_idx choices !state.audio_backend in
     Select.create labels idx ~action:(fun i ->
         let choice = List.nth choices i in

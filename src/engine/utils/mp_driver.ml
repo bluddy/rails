@@ -173,8 +173,19 @@ let load path =
           else
             let pairs = raw_pairs.(i) in
             if List.length pairs >= 2 && u8 code p = 0x2E && u8 code (p + 1) = 0x8A then
-              (* 4-way rotating music/sfx (fx_19): group pairs into 4 variants if possible *)
-              Voices (List.map to_voice_seq pairs)
+              (* Group consecutive (voice, seq) pairs into separate rotating songs *)
+              let groups =
+                let rec split cur prev_v acc = function
+                  | [] -> List.rev (List.rev cur :: acc)
+                  | ({ voice; _ } as vs) :: rest ->
+                      if not (List.is_empty cur) && voice <= prev_v then
+                        split [ vs ] voice (List.rev cur :: acc) rest
+                      else
+                        split (vs :: cur) voice acc rest
+                in
+                split [] (-1) [] (List.map to_voice_seq pairs)
+              in
+              Rotate (List.map (fun g -> Voices g) groups)
             else
               Voices (List.map to_voice_seq pairs))
       raw_ptrs

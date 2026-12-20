@@ -28,8 +28,8 @@ fi
 
 echo "==> Copying assets..."
 cp -r "${ROOT_DIR}/shaders" "$APP_DIR/usr/share/rails/"
-cp -r "${ROOT_DIR}/sound" "$APP_DIR/usr/share/rails/"
-cp -r "${ROOT_DIR}/music" "$APP_DIR/usr/share/rails/"
+if [ -d "${ROOT_DIR}/sound" ]; then cp -r "${ROOT_DIR}/sound" "$APP_DIR/usr/share/rails/"; fi
+if [ -d "${ROOT_DIR}/music" ]; then cp -r "${ROOT_DIR}/music" "$APP_DIR/usr/share/rails/"; fi
 
 # Copy bundled data assets
 if [ -f "${ROOT_DIR}/data/FONTS.RR" ]; then

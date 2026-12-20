@@ -29,8 +29,8 @@ if [ -f "$LAUNCHER_PATH" ]; then
 fi
 
 cp -r "${ROOT_DIR}/shaders" "$RESOURCES_DIR/"
-cp -r "${ROOT_DIR}/sound" "$RESOURCES_DIR/"
-cp -r "${ROOT_DIR}/music" "$RESOURCES_DIR/"
+if [ -d "${ROOT_DIR}/sound" ]; then cp -r "${ROOT_DIR}/sound" "$RESOURCES_DIR/"; fi
+if [ -d "${ROOT_DIR}/music" ]; then cp -r "${ROOT_DIR}/music" "$RESOURCES_DIR/"; fi
 
 if [ -f "${ROOT_DIR}/data/FONTS.RR" ]; then
     cp "${ROOT_DIR}/data/FONTS.RR" "$RESOURCES_DIR/data/"
