@@ -32,6 +32,8 @@ jobs:
         run: |
           opam pin add tsdl-mixer "git+https://github.com/bluddy/tsdl-mixer.git#fix-windows-dll-search" -y
           opam pin add tsdl-image "git+https://github.com/bluddy/tsdl-image.git#fix-windows-dll-search" -y
+          opam pin add nuked-opl3 "git+https://github.com/bluddy/ocaml-nuked-opl3.git" -y
+          opam pin add mt32emu "git+https://github.com/bluddy/ocaml-mt32emu.git" -y
 
       - name: Install OPAM dependencies
         run: |

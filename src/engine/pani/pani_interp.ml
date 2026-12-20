@@ -173,7 +173,7 @@ let read_word v =
 
 let is_true x = x <> 0
 
-let interpret v =
+let interpret ?on_audio v =
   let reg_stack_s () =
     Printf.sprintf "reg: %d stack: %s\n" (v.delay_time) (str_of_stack v);
   in
@@ -277,6 +277,7 @@ let interpret v =
         | x::rest ->
             if !debug then
               Printf.printf "audio: 0x%x" x;
+            Option.iter (fun f -> f x) on_audio;
             v.stack <- rest
         | _ -> failwith "AudioOutput: missing value argument"
         end;
@@ -398,7 +399,7 @@ let clear_sprite_background_flags v =
   let open Pani_sprite in
   Array.iter (fun sprite -> if sprite.active then sprite.background <- false) v.sprites
 
-let step v =
+let step ?on_audio v =
   let rec loop () =
     if v.is_done then `Done else
     if v.delay then (
@@ -412,7 +413,7 @@ let step v =
         `Delay)
     else (
       (* Do all processing steps *)
-      match interpret v with
+      match interpret ?on_audio v with
       | `Pause -> `Pause
       | `Stay -> loop ()
     )

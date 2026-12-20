@@ -28,6 +28,8 @@ depends: [
   "camlzip"
   "bogue"
   "yojson"
+  "nuked-opl3"
+  "mt32emu"
   "ppx_import"
   "ppx_deriving"
   "ppx_hash"

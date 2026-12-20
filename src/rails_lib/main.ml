@@ -16,6 +16,7 @@ let zoom = ref (None : int option)
 let adjust_ar = ref true
 let shader = ref Renderer.No_shader
 let audio = ref true
+let audio_backend = ref Engine.Sound.Auto
 let debug_modules = ref []
 let list_modules = ref false
 
@@ -49,6 +50,13 @@ let arglist =
       "Shader from shaders/*.glsl, or 'auto' for screen-matched EGA shader (default: none)";
     "--no-shader", Unit (fun () -> shader := Renderer.No_shader), "Disable shaders (raw pixels, default)";
     "--no-audio", Clear audio, "Disable audio";
+    "--audio-backend", String (fun s ->
+        audio_backend := match String.lowercase_ascii s with
+          | "mt32" | "munt" -> Engine.Sound.Mt32
+          | "opl" | "opl2" | "adlib" -> Engine.Sound.Opl2
+          | "ogg" | "recorded" -> Engine.Sound.Ogg
+          | _ -> Engine.Sound.Auto),
+      "Audio backend: auto (default: mt32 -> opl2 -> ogg), mt32, opl2, or ogg";
     "--data-dir", String (fun s -> Unix.putenv "RAILS_DATA_DIR" s), "Path to directory containing game data files";
   ]
 
@@ -88,8 +96,8 @@ let main () =
   | `City -> Mapgen.load_city_list WestUS |> ignore
   | `Game ->
       check_data ();
-      Game_modules.run ~debug:!debugger ~debug_modules:!debug_modules ?zoom:!zoom ~adjust_ar:!adjust_ar ~audio:!audio ~shader:!shader ()
+      Game_modules.run ~debug:!debugger ~debug_modules:!debug_modules ?zoom:!zoom ~adjust_ar:!adjust_ar ~audio:!audio ~audio_backend:!audio_backend ~shader:!shader ()
   | `LoadGame ->
       check_data ();
-      Game_modules.run ~debug:!debugger ~debug_modules:!debug_modules ~load:!file_slot ?zoom:!zoom ~adjust_ar:!adjust_ar ~audio:!audio ~shader:!shader ()
+      Game_modules.run ~debug:!debugger ~debug_modules:!debug_modules ~load:!file_slot ?zoom:!zoom ~adjust_ar:!adjust_ar ~audio:!audio ~audio_backend:!audio_backend ~shader:!shader ()
 

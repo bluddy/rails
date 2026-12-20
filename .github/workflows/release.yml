@@ -45,6 +45,8 @@ jobs:
           opam option --global 'wrap-build-commands=[]' 'wrap-install-commands=[]' 'wrap-remove-commands=[]'
           opam pin add tsdl-mixer "git+https://github.com/bluddy/tsdl-mixer.git#fix-windows-dll-search" -y
           opam pin add tsdl-image "git+https://github.com/bluddy/tsdl-image.git#fix-windows-dll-search" -y
+          opam pin add nuked-opl3 "git+https://github.com/bluddy/ocaml-nuked-opl3.git" -y
+          opam pin add mt32emu "git+https://github.com/bluddy/ocaml-mt32emu.git" -y
 
       - name: Install OPAM dependencies
         run: |
@@ -187,6 +189,8 @@ jobs:
         run: |
           opam pin add tsdl-mixer "git+https://github.com/bluddy/tsdl-mixer.git#fix-windows-dll-search" -y
           opam pin add tsdl-image "git+https://github.com/bluddy/tsdl-image.git#fix-windows-dll-search" -y
+          opam pin add nuked-opl3 "git+https://github.com/bluddy/ocaml-nuked-opl3.git" -y
+          opam pin add mt32emu "git+https://github.com/bluddy/ocaml-mt32emu.git" -y
 
       - name: Install OPAM dependencies
         shell: bash
@@ -245,7 +249,7 @@ jobs:
         run: |
           brew install pkg-config sdl2 sdl2_mixer sdl2_ttf sdl2_image
           BREW_PREFIX="$(brew --prefix)"
-          export PKG_CONFIG_PATH="${BREW_PREFIX}/lib/pkgconfig:${BREW_PREFIX}/opt/sdl2/lib/pkgconfig:${BREW_PREFIX}/opt/sdl2_mixer/lib/pkgconfig:${BREW_PREFIX}/opt/sdl2_ttf/lib/pkgconfig:${BREW_PREFIX}/opt/sdl2_image/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+          export PKG_CONFIG_PATH="${BREW_PREFIX}/lib/pkgconfig:${BREW_PREFIX}/opt/readline/lib/pkgconfig:${BREW_PREFIX}/opt/sdl2/lib/pkgconfig:${BREW_PREFIX}/opt/sdl2_mixer/lib/pkgconfig:${BREW_PREFIX}/opt/sdl2_ttf/lib/pkgconfig:${BREW_PREFIX}/opt/sdl2_image/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
           echo "PKG_CONFIG_PATH=${PKG_CONFIG_PATH}" >> "$GITHUB_ENV"
           pkg-config --exists --print-errors SDL2_mixer SDL2_ttf SDL2_image
 
@@ -266,6 +270,8 @@ jobs:
           opam option --global 'wrap-build-commands=[]' 'wrap-install-commands=[]' 'wrap-remove-commands=[]'
           opam pin add tsdl-mixer "git+https://github.com/bluddy/tsdl-mixer.git#fix-windows-dll-search" -y
           opam pin add tsdl-image "git+https://github.com/bluddy/tsdl-image.git#fix-windows-dll-search" -y
+          opam pin add nuked-opl3 "git+https://github.com/bluddy/ocaml-nuked-opl3.git" -y
+          opam pin add mt32emu "git+https://github.com/bluddy/ocaml-mt32emu.git" -y
 
       - name: Install OPAM dependencies
         run: |

@@ -13,12 +13,19 @@ type shader_choice =
   | No_shader
   | Named_shader of string
 
+type audio_backend_choice =
+  | Audio_auto
+  | Audio_mt32
+  | Audio_opl2
+  | Audio_ogg
+
 type config = {
   data_dir : string option;
   shader : shader_choice;
   zoom : int option;
   adjust_ar : bool;
   audio : bool;
+  audio_backend : audio_backend_choice;
   load_slot : int option;
 }
 
@@ -29,6 +36,7 @@ let default_config =
     zoom = None;
     adjust_ar = true;
     audio = true;
+    audio_backend = Audio_auto;
     load_slot = None;
   }
 
@@ -88,6 +96,18 @@ let shader_of_json = function
       Named_shader (String.sub s 6 (String.length s - 6))
   | _ -> No_shader
 
+let audio_backend_to_json = function
+  | Audio_auto -> `String "auto"
+  | Audio_mt32 -> `String "mt32"
+  | Audio_opl2 -> `String "opl2"
+  | Audio_ogg -> `String "ogg"
+
+let audio_backend_of_json = function
+  | `String "mt32" -> Audio_mt32
+  | `String "opl2" -> Audio_opl2
+  | `String "ogg" -> Audio_ogg
+  | _ -> Audio_auto
+
 let save_config cfg =
   try
     let dir = config_dir () in
@@ -101,6 +121,7 @@ let save_config cfg =
           ("zoom", match cfg.zoom with Some z -> `Int z | None -> `Null);
           ("adjust_ar", `Bool cfg.adjust_ar);
           ("audio", `Bool cfg.audio);
+          ("audio_backend", audio_backend_to_json cfg.audio_backend);
           ( "load_slot",
             match cfg.load_slot with Some n -> `Int n | None -> `Null );
         ]
@@ -132,12 +153,15 @@ let load_config () =
       let audio =
         match json |> member "audio" with `Bool b -> b | _ -> true
       in
+      let audio_backend =
+        json |> member "audio_backend" |> audio_backend_of_json
+      in
       let load_slot =
         match json |> member "load_slot" with
         | `Int n when n >= 0 && n <= 9 -> Some n
         | _ -> None
       in
-      { data_dir; shader; zoom; adjust_ar; audio; load_slot }
+      { data_dir; shader; zoom; adjust_ar; audio; audio_backend; load_slot }
     with _ -> default_config
 
 (* --- Asset & Executable Discovery --- *)
@@ -182,7 +206,13 @@ let build_args cfg =
   | Some z -> add2 "--zoom" (string_of_int z)
   | None -> ());
   if not cfg.adjust_ar then add "--no-adjust-ar";
-  if not cfg.audio then add "--no-audio";
+  if not cfg.audio then add "--no-audio"
+  else (
+    match cfg.audio_backend with
+    | Audio_auto -> ()
+    | Audio_mt32 -> add2 "--audio-backend" "mt32"
+    | Audio_opl2 -> add2 "--audio-backend" "opl2"
+    | Audio_ogg -> add2 "--audio-backend" "ogg");
   (match cfg.load_slot with
   | Some n -> add2 "--load" (string_of_int n)
   | None -> ());
@@ -260,6 +290,32 @@ let () =
   let zoom_to_idx z =
     match
       List.find_idx (fun c -> Option.equal Int.equal c z) zoom_choices
+    with
+    | Some (i, _) -> i
+    | None -> 0
+  in
+
+  (* Audio backend options *)
+  let audio_choices = [ Audio_auto; Audio_mt32; Audio_opl2; Audio_ogg ] in
+  let audio_labels =
+    [|
+      "Auto (MT-32 -> OPL2 -> Recorded)";
+      "MT-32 (Munt, requires ROMs)";
+      "OPL2 (AdLib / Nuked-OPL3)";
+      "Recorded (.ogg / Amiga)";
+    |]
+  in
+  let audio_to_idx b =
+    match
+      List.find_idx
+        (fun c ->
+          match (c, b) with
+          | Audio_auto, Audio_auto
+          | Audio_mt32, Audio_mt32
+          | Audio_opl2, Audio_opl2
+          | Audio_ogg, Audio_ogg -> true
+          | _ -> false)
+        audio_choices
     with
     | Some (i, _) -> i
     | None -> 0
@@ -345,6 +401,15 @@ let () =
   in
   let slot_box = L.flat [ make_slot_select (slot_to_idx !state.load_slot) ] in
 
+  let make_audio_select idx =
+    Select.create audio_labels idx ~action:(fun i ->
+        let choice = List.nth audio_choices i in
+        state := { !state with audio_backend = choice })
+  in
+  let audio_box =
+    L.flat [ make_audio_select (audio_to_idx !state.audio_backend) ]
+  in
+
   let ar_check, ar_lbl =
     W.check_box_with_label "Adjust aspect ratio (DOS pixels)"
   in
@@ -419,6 +484,7 @@ let () =
         data_section;
         row "Shader:" shader_box;
         row "Display Zoom:" zoom_box;
+        row "Audio:" audio_box;
         options_row;
         row "Start Mode:" slot_box;
         buttons_row;
@@ -445,6 +511,8 @@ let () =
         [ make_shader_select (shader_to_idx default_config.shader) ];
       L.set_rooms zoom_box ~sync:true
         [ make_zoom_select (zoom_to_idx default_config.zoom) ];
+      L.set_rooms audio_box ~sync:true
+        [ make_audio_select (audio_to_idx default_config.audio_backend) ];
       L.set_rooms slot_box ~sync:true
         [ make_slot_select (slot_to_idx default_config.load_slot) ]);
 

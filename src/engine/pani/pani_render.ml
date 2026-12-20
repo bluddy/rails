@@ -14,6 +14,8 @@ let sp = Printf.sprintf
 type sound_player = {
   play_music: unit -> unit;
   stop_music: unit -> unit;
+  play_fx: int -> unit;
+  tick: unit -> unit;
 }
 
 type t = {
@@ -73,6 +75,7 @@ let render ?(clear_screen=true) win v =
   Iter.(0 -- Pani_const.max_num_sprites)
 
 let handle_tick time v =
+  Option.iter (fun sound -> sound.tick ()) v.sound;
   let v, status = match v.status with
     | `Init ->
         Option.iter (fun sound -> sound.play_music ()) v.sound;
@@ -81,7 +84,8 @@ let handle_tick time v =
         if time - v.last_time > Pani_const.update_delta
         then (
           v.last_time <- time;
-          v.status <- Pani_interp.step v.interp;
+          let on_audio = Option.map (fun s -> s.play_fx) v.sound in
+          v.status <- Pani_interp.step ?on_audio v.interp;
         );
         v, `Stay
     | `Done ->

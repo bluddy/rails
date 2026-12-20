@@ -12,3 +12,4 @@ venv/
 data/
 game*.sav
 hof.dat
+docs/local/

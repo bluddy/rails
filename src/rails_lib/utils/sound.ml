@@ -27,6 +27,21 @@ module Sound = struct
   let random_delivery_bell r =
     Random.choose_return [Delivery_bell_high; Delivery_bell_low; Delivery_bell_mid; Delivery_bell_very_low] r
 
+  let fx_of_sound = function
+    | Delivery_bell_very_low -> 4
+    | Delivery_bell_low -> 5
+    | Delivery_bell_mid -> 6
+    | Delivery_bell_high -> 7
+    | Track_build -> 9
+    | Track_remove -> 10
+    | Station_build -> 11
+    | Train_woosh -> 13
+    | Train_horn -> 14
+    | Train_horn_short -> 15
+    | Train_horn_long -> 16
+    | Train_horn_very_long -> 17
+    | Train_horn_double -> 20
+
   module Map = Map.Make(struct type nonrec t = t let compare = compare end)
 
 end
@@ -49,17 +64,27 @@ module Music = struct
 
   let of_string str = Utils.upper_first str |> of_string
 
+  let fx_of_music = function
+    | Main_theme -> Some 2
+    | End_period_song_main -> Some 8
+    | Broker -> Some 18
+    | End_period_short_1 | End_period_short_2 | End_period_short_3 | End_period_short_4 -> Some 19
+    | Anim_bridge_metal | Anim_bridge_wood | Anim_train_sink -> None
+
   module Map = Map.Make(struct type nonrec t = t let compare = compare end)
 end
 
 let play_sound ?loop ?time sound v =
-  play_sound ?loop ?time (Sound.to_string sound) v
+  if is_synth v then play_fx (Sound.fx_of_sound sound) v
+  else play_sound ?loop ?time (Sound.to_string sound) v
 
 let queue_sound ?loop ?time sound v =
-  queue_sound ?loop ?time (Sound.to_string sound) v
+  if is_synth v then play_fx (Sound.fx_of_sound sound) v
+  else queue_sound ?loop ?time (Sound.to_string sound) v
 
 let play_music music v =
-  play_music (Music.to_string music) v
+  if is_synth v then Option.iter (fun fx -> play_fx fx v) (Music.fx_of_music music)
+  else play_music (Music.to_string music) v
 
 let num_end_year_music = 4
 

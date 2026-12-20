@@ -63,6 +63,7 @@ let make_state win sound ~region ~reality_levels ~difficulty prev_state =
   }
 
 let handle_tick win (s:State.t) time =
+  Sound.handle_tick s.sound;
   let state =
     match s.mode with
     | Intro state ->
@@ -219,7 +220,7 @@ let list_logging_modules () =
   Printf.printf "Available logging modules (%d total):\n" (List.length names);
   List.iter (fun name -> Printf.printf "  - %s\n" name) names
 
-let run ?(debug = false) ?(debug_modules = []) ?load ?zoom ~adjust_ar ~audio ~shader () : unit =
+let run ?(debug = false) ?(debug_modules = []) ?load ?zoom ~adjust_ar ~audio ?(audio_backend = Sound.Auto) ~shader () : unit =
   Build_config.set_debug debug;
   setup_logging ~debug ~debug_modules ();
 
@@ -228,7 +229,7 @@ let run ?(debug = false) ?(debug_modules = []) ?load ?zoom ~adjust_ar ~audio ~sh
 
   let init_fn win =
 
-    let sound = if audio then Sound.init () else Sound.default in
+    let sound = if audio then Sound.init ~backend:audio_backend () else Sound.default in
     let state = match load with
       | Some slot ->
           Printf.printf "Loading from slot %d...\n" slot;
