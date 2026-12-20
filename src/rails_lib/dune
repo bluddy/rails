@@ -10,6 +10,11 @@
     )
   )
 
+(rule
+  (target build_config.ml)
+  (action (with-stdout-to %{target}
+    (echo "let is_release = (\"%{profile}\" = \"release\")\nlet cheats_enabled = ref false\nlet set_debug debug = cheats_enabled := (not is_release) && debug\n"))))
+
 (env
   (dev
     (flags (:standard -warn-error -A -w -30))))

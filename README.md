@@ -62,6 +62,17 @@ dune exec rails -- --zoom 3 --shader crt-hyllian2 --adjust-ar
 | `--debug-module MOD` | Enable debug logging for specific module(s) (comma-separated, e.g. `train,backend`) |
 | `--list-debug-modules` | List all available logging modules and exit |
 
+## Differences from the Original Game
+
+While aiming to stay faithful to Railroad Tycoon (1990), Rails intentionally diverges in a few areas:
+
+- **Higher station and train limits**: Allows more than 32 stations and 32 trains.
+- **Improved track graph algorithm**: Uses a more robust graph algorithm for routing, so breaks in the track graph cause far fewer issues than in the original game.
+- **Controls**: Uses `WASD` for movement (arrow keys will also be supported).
+- **Cheat menu**: The Cheat menu is disabled by default and is only available as a debug-only feature in dev builds (`--debug`); it is removed from release builds.
+- **Bugfixes**: Includes fixes for various bugs present in the original DOS game.
+- **100-year limit**: The 100-year limit still applies, as it gives the game a clear purpose and endpoint.
+
 ## Project structure
 
 - `src/rails_lib/` — Main library

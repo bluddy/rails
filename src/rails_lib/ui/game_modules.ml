@@ -220,6 +220,7 @@ let list_logging_modules () =
   List.iter (fun name -> Printf.printf "  - %s\n" name) names
 
 let run ?(debug = false) ?(debug_modules = []) ?load ?zoom ~adjust_ar ~audio ~shader () : unit =
+  Build_config.set_debug debug;
   setup_logging ~debug ~debug_modules ();
 
   Printf.printf "Loading resources...";

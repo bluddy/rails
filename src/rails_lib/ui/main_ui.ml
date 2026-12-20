@@ -198,14 +198,23 @@ let main_menu fonts ~h ~w region =
   in
   let titles =
     let open Menu.Title in
-    [
-      make ~fonts ~x:8 ~y:1 "&Game" game_menu;
-      make ~fonts ~x:64 ~y:1 "D&isplays" displays_menu;
-      make ~fonts ~x:120 ~y:1 "&Reports" reports_menu;
-      make ~fonts ~x:210 ~y:1 "Cheats" (Cheats.make_menu fonts);
-      make ~fonts ~x:176 ~y:1 "&Build" build_menu;
-      make ~fonts ~x:252 ~y:1 "Ac&tions" actions_menu; (* was x:242 *)
-    ]
+    if !Build_config.cheats_enabled then
+      [
+        make ~fonts ~x:8 ~y:1 "&Game" game_menu;
+        make ~fonts ~x:64 ~y:1 "D&isplays" displays_menu;
+        make ~fonts ~x:120 ~y:1 "&Reports" reports_menu;
+        make ~fonts ~x:176 ~y:1 "&Build" build_menu;
+        make ~fonts ~x:210 ~y:1 "Cheats" (Cheats.make_menu fonts);
+        make ~fonts ~x:252 ~y:1 "Ac&tions" actions_menu;
+      ]
+    else
+      [
+        make ~fonts ~x:8 ~y:1 "&Game" game_menu;
+        make ~fonts ~x:64 ~y:1 "D&isplays" displays_menu;
+        make ~fonts ~x:120 ~y:1 "&Reports" reports_menu;
+        make ~fonts ~x:176 ~y:1 "&Build" build_menu;
+        make ~fonts ~x:242 ~y:1 "Ac&tions" actions_menu;
+      ]
   in
   Menu.Animated.make_global ~h ~w fonts titles
 
@@ -1513,8 +1522,10 @@ let handle_menu menu_action ~player_idx s b v =
   | On (`Retire) ->
       let mode = EndGame(Endgame.make `RetireEarly s) in
       {v with mode}, nobaction
-  | On (`Cheat x) ->
+  | On (`Cheat x) when !Build_config.cheats_enabled ->
       v, [B.Action.Cheat(C.player, x)]
+  | On (`Cheat _) ->
+      v, []
   | Off (`Options option) ->
       {v with view=Mapview.update_option option false v.view}, nobaction
   | On ((`Repeat_message | `Upgrade_bridge | `Reality_level _| `Display _ ) as ma) ->
