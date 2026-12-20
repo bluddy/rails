@@ -74,7 +74,7 @@ While aiming to stay faithful to Railroad Tycoon (1990), Rails intentionally div
 - **Improved track graph algorithm**: Uses a more robust graph algorithm for routing, so breaks in the track graph cause far fewer issues than in the original game.
 - **Controls**: Uses `WASD` (plus `Q`/`E`/`Z`/`C` diagonals), arrow keys, or the numeric keypad (`1`–`9`) for movement and track building (`Shift` + direction). Single/double track is toggled with `Shift+1` / `Shift+2` (or via the **Build** menu) instead of `Shift+S` / `Shift+D`.
 - **Cheat menu**: The Cheat menu is disabled by default and is only available as a debug-only feature in dev builds (`--debug`); it is removed from release builds.
-- **Bugfixes**: Includes fixes for various bugs present in the original DOS game.
+- **Bugfixes & visual improvements**: Includes fixes for gameplay bugs, animation issues, and graphical bugs present in the original DOS game.
 - **100-year limit**: The 100-year limit still applies, as it gives the game a clear purpose and endpoint.
 
 ## Project structure
