@@ -1,7 +1,7 @@
 (executable
   (public_name rails-launcher)
   (name rails_launcher)
-  (libraries bogue engine containers yojson unix tsdl-ttf)
+  (libraries bogue engine containers yojson unix tsdl-ttf threads)
   (modes exe))
 
 (alias

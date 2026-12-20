@@ -237,6 +237,75 @@ let spawn_rails exe args =
   in
   ()
 
+let picker_open = ref false
+
+let run_process_capture prog args =
+  let argv = Array.of_list (prog :: args) in
+  let r_fd, w_fd = Unix.pipe () in
+  let null_in = Unix.openfile (if Sys.win32 then "NUL" else "/dev/null") [ Unix.O_RDONLY ] 0 in
+  let pid = Unix.create_process prog argv null_in w_fd Unix.stderr in
+  Unix.close null_in;
+  Unix.close w_fd;
+  let ic = Unix.in_channel_of_descr r_fd in
+  let buf = Buffer.create 128 in
+  (try
+     while true do
+       Buffer.add_string buf (input_line ic);
+       Buffer.add_char buf '\n'
+     done
+   with End_of_file -> ());
+  close_in ic;
+  let _, status = Unix.waitpid [] pid in
+  match status with
+  | Unix.WEXITED 0 ->
+      let s = String.trim (Buffer.contents buf) in
+      if String.is_empty s then None else Some s
+  | _ -> None
+
+let pick_directory_native ~start_dir =
+  let abs_start =
+    if Filename.is_relative start_dir then Filename.concat (Sys.getcwd ()) start_dir
+    else start_dir
+  in
+  if Sys.win32 then
+    let escaped = String.replace ~sub:"'" ~by:"''" abs_start in
+    let script =
+      Printf.sprintf
+        "Add-Type -AssemblyName System.Windows.Forms; \
+         $f = New-Object System.Windows.Forms.Form -Property @{TopMost=$true}; \
+         $d = New-Object System.Windows.Forms.FolderBrowserDialog; \
+         $d.SelectedPath = '%s'; \
+         if ($d.ShowDialog($f) -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $d.SelectedPath }; \
+         $f.Dispose()"
+        escaped
+    in
+    run_process_capture "powershell.exe" [ "-STA"; "-NoProfile"; "-Command"; script ]
+  else if Sys.file_exists "/usr/bin/osascript" then
+    let script = "POSIX path of (choose folder)" in
+    run_process_capture "osascript" [ "-e"; script ]
+  else
+    match run_process_capture "zenity" [ "--file-selection"; "--directory"; "--filename=" ^ abs_start ^ "/" ] with
+    | Some _ as res -> res
+    | None -> run_process_capture "kdialog" [ "--getexistingdirectory"; abs_start ]
+
+let pick_directory ~dst:_ ~start_dir on_selected =
+  if !picker_open then ()
+  else begin
+    picker_open := true;
+    ignore
+      (Thread.create
+         (fun () ->
+           let res =
+             try pick_directory_native ~start_dir with _ -> None
+           in
+           Bogue.Sync.push (fun () ->
+               picker_open := false;
+               match res with
+               | Some dir -> on_selected dir
+               | None -> ()))
+         ())
+  end
+
 (* --- UI Helpers --- *)
 
 let validate_data_dir dir_opt =
@@ -594,7 +663,7 @@ let () =
         let cur = String.trim (W.get_text data_input) in
         if Engine.Paths.is_directory cur then cur else "."
       in
-      File.select_dir ~dst:main_layout start_dir (fun selected ->
+      pick_directory ~dst:main_layout ~start_dir (fun selected ->
           W.set_text data_input selected;
           refresh_data_status ~sync:true ()));
 
@@ -603,7 +672,7 @@ let () =
         let cur = String.trim (W.get_text rom_input) in
         if Engine.Paths.is_directory cur then cur else "."
       in
-      File.select_dir ~dst:main_layout start_dir (fun selected ->
+      pick_directory ~dst:main_layout ~start_dir (fun selected ->
           W.set_text rom_input selected;
           refresh_rom_status ~sync:true ()));
 
