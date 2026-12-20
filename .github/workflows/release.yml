@@ -242,7 +242,9 @@ jobs:
 
       - name: Install system dependencies
         run: |
-          brew install sdl2 sdl2_mixer sdl2_ttf sdl2_image
+          brew install pkg-config sdl2 sdl2_mixer sdl2_ttf sdl2_image
+          BREW_PREFIX="$(brew --prefix)"
+          echo "PKG_CONFIG_PATH=${BREW_PREFIX}/lib/pkgconfig:${BREW_PREFIX}/opt/sdl2/lib/pkgconfig:${BREW_PREFIX}/opt/sdl2_mixer/lib/pkgconfig:${BREW_PREFIX}/opt/sdl2_ttf/lib/pkgconfig:${BREW_PREFIX}/opt/sdl2_image/lib/pkgconfig:${PKG_CONFIG_PATH:-}" >> "$GITHUB_ENV"
 
       - name: Set up OCaml
         uses: ocaml/setup-ocaml@v3
