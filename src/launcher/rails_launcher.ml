@@ -486,16 +486,18 @@ let () =
   let rom_status_lbl = W.label ~size:12 "" in
   let roms_ok_ref = ref false in
 
+  let root_layout_ref : L.t option ref = ref None in
+
   let make_audio_select ~roms_ok =
     let choices, labels = audio_options ~roms_ok in
     if not roms_ok && (match !state.audio_backend with Audio_mt32 -> true | _ -> false) then
       state := { !state with audio_backend = Audio_auto };
     let idx = audio_to_idx choices !state.audio_backend in
-    Select.create labels idx ~action:(fun i ->
+    Select.create ?dst:!root_layout_ref labels idx ~action:(fun i ->
         let choice = List.nth choices i in
         state := { !state with audio_backend = choice })
   in
-  let audio_box = L.flat [ make_audio_select ~roms_ok:false ] in
+  let audio_box = L.flat [ L.empty ~w:260 ~h:28 () ] in
 
   let refresh_rom_status ~sync () =
     let rtxt = String.trim (W.get_text rom_input) in
@@ -542,25 +544,25 @@ let () =
 
   (* Select containers so Restore Defaults can reset dropdowns cleanly *)
   let make_shader_select idx =
-    Select.create shader_labels idx ~action:(fun i ->
+    Select.create ?dst:!root_layout_ref shader_labels idx ~action:(fun i ->
         let choice = List.nth shader_choices i in
         state := { !state with shader = choice })
   in
-  let shader_box = L.flat [ make_shader_select (shader_to_idx !state.shader) ] in
+  let shader_box = L.flat [ L.empty ~w:260 ~h:28 () ] in
 
   let make_zoom_select idx =
-    Select.create zoom_labels idx ~action:(fun i ->
+    Select.create ?dst:!root_layout_ref zoom_labels idx ~action:(fun i ->
         let choice = List.nth zoom_choices i in
         state := { !state with zoom = choice })
   in
-  let zoom_box = L.flat [ make_zoom_select (zoom_to_idx !state.zoom) ] in
+  let zoom_box = L.flat [ L.empty ~w:260 ~h:28 () ] in
 
   let make_slot_select idx =
-    Select.create slot_labels idx ~action:(fun i ->
+    Select.create ?dst:!root_layout_ref slot_labels idx ~action:(fun i ->
         let choice = List.nth slot_choices i in
         state := { !state with load_slot = choice })
   in
-  let slot_box = L.flat [ make_slot_select (slot_to_idx !state.load_slot) ] in
+  let slot_box = L.flat [ L.empty ~w:260 ~h:28 () ] in
 
   let ar_check, ar_lbl =
     W.check_box_with_label "Adjust aspect ratio (DOS pixels)"
@@ -642,10 +644,9 @@ let () =
       ]
   in
 
-  let main_layout =
-    L.tower ~margins:12 ~sep:8
+  let body_layout =
+    L.tower ~margins:4 ~sep:8
       [
-        L.resident title_lbl;
         data_section;
         rom_section;
         row "Shader:" shader_box;
@@ -653,13 +654,26 @@ let () =
         row "Audio:" audio_box;
         options_row;
         row "Start Mode:" slot_box;
-        buttons_row;
       ]
   in
 
-  let root_layout =
-    L.make_clip ~scrollbar:true ~scrollbar_inside:false ~h:420 main_layout
+  let clipped_body =
+    L.make_clip ~scrollbar:true ~scrollbar_inside:false ~h:320 body_layout
   in
+
+  let root_layout =
+    L.tower ~margins:12 ~sep:8
+      [
+        L.resident title_lbl;
+        clipped_body;
+        buttons_row;
+      ]
+  in
+  root_layout_ref := Some root_layout;
+  L.set_rooms shader_box ~sync:false [ make_shader_select (shader_to_idx !state.shader) ];
+  L.set_rooms zoom_box ~sync:false [ make_zoom_select (zoom_to_idx !state.zoom) ];
+  L.set_rooms audio_box ~sync:false [ make_audio_select ~roms_ok:!roms_ok_ref ];
+  L.set_rooms slot_box ~sync:false [ make_slot_select (slot_to_idx !state.load_slot) ];
 
   (* Button Actions *)
   W.on_button_release browse_btn ~release:(fun _ ->
@@ -667,7 +681,7 @@ let () =
         let cur = String.trim (W.get_text data_input) in
         if Engine.Paths.is_directory cur then cur else "."
       in
-      pick_directory ~dst:main_layout ~start_dir (fun selected ->
+      pick_directory ~dst:root_layout ~start_dir (fun selected ->
           W.set_text data_input selected;
           refresh_data_status ~sync:true ()));
 
@@ -676,7 +690,7 @@ let () =
         let cur = String.trim (W.get_text rom_input) in
         if Engine.Paths.is_directory cur then cur else "."
       in
-      pick_directory ~dst:main_layout ~start_dir (fun selected ->
+      pick_directory ~dst:root_layout ~start_dir (fun selected ->
           W.set_text rom_input selected;
           refresh_rom_status ~sync:true ()));
 
@@ -717,7 +731,7 @@ let () =
       | None ->
           Popup.info
             "Could not find the 'rails' game executable in the current directory."
-            main_layout
+            root_layout
       | Some exe ->
           (try
              spawn_rails exe (build_args cfg);
@@ -728,11 +742,11 @@ let () =
               Popup.info
                 (Printf.sprintf "Failed to launch game:\n%s"
                    (Printexc.to_string exn))
-                main_layout));
+                root_layout));
 
   let shortcuts = Main.shortcuts_of_list [ Main.exit_on_escape ] in
   let board =
     Main.of_layout ~shortcuts ~connections:[ c_data; c_rom; c_ar; c_audio ]
-      root_layout
+      (L.top_house root_layout)
   in
   Main.run board
