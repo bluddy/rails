@@ -158,6 +158,11 @@ let main_menu fonts ~h ~w region =
   in
   let build_menu =
     let check_trackbuild build (s:State.t) = Bool.equal s.ui.view.build_mode build in
+    let can_double_track ~double (s:State.t) =
+      Mapview.is_zoom4 s.ui.view &&
+      B.check_change_double_track
+        (s.ui.view.const_box_x, s.ui.view.const_box_y) C.player ~double s.backend
+    in
     let open MsgBox in
     make ~fonts ~x:168 ~y:8
     [
@@ -166,6 +171,8 @@ let main_menu fonts ~h ~w region =
       make_entry "Build &Industry" ~test_enabled:is_zoom4 @@ `Action `Build_industry;
       make_entry "&Build Track" ~test_enabled:is_zoom4 @@ `Checkbox(`BuildTrack, check_trackbuild true); 
       make_entry "&Remove Track" ~test_enabled:is_zoom4 @@ `Checkbox(`RemoveTrack, check_trackbuild false);
+      make_entry "Si&ngle Track (Shift+1)" ~test_enabled:(can_double_track ~double:false) @@ `Action (`Set_double_track false);
+      make_entry "Do&uble Track (Shift+2)" ~test_enabled:(can_double_track ~double:true) @@ `Action (`Set_double_track true);
       make_entry "Im&prove Station" ~test_enabled:is_station4 @@ `MsgBox improve_station;
       make_entry "Up&grade Bridge" ~test_enabled:is_woodbridge4 @@ `Action `Upgrade_bridge;
     ]
@@ -1526,6 +1533,8 @@ let handle_menu menu_action ~player_idx s b v =
       v, [B.Action.Cheat(C.player, x)]
   | On (`Cheat _) ->
       v, []
+  | On (`Set_double_track double) ->
+      v, [B.Action.DoubleTrack{x=v.view.const_box_x; y=v.view.const_box_y; double; player_idx}]
   | Off (`Options option) ->
       {v with view=Mapview.update_option option false v.view}, nobaction
   | On ((`Repeat_message | `Upgrade_bridge | `Reality_level _| `Display _ ) as ma) ->

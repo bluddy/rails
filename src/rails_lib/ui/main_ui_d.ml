@@ -72,6 +72,7 @@ type menu_action =
     | `Build_industry
     | `BuildTrack
     | `RemoveTrack
+    | `Set_double_track of bool
     | `ImproveStation of Station.upgrade
     | `Upgrade_bridge
     | `Reality_level of B_options.reality_level
