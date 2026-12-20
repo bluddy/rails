@@ -79,12 +79,17 @@ let find_mt32_roms () =
     ("MT32_CONTROL.ROM", "MT32_PCM.ROM");
     ("CM32L_CONTROL.ROM", "CM32L_PCM.ROM");
   ] in
+  let rom_dir_opt = Paths.get_env_opt "RAILS_ROM_DIR" in
   let find_file name =
-    let p1 = Paths.resolve_data_path name in
-    if Sys.file_exists p1 then Some p1
-    else
-      let p2 = Filename.concat (Paths.find_asset_dir "roms") name in
-      if Sys.file_exists p2 then Some p2 else None
+    let p0 = Option.map (fun d -> Filename.concat d name) rom_dir_opt in
+    match p0 with
+    | Some p when Sys.file_exists p -> Some p
+    | _ ->
+        let p1 = Paths.resolve_data_path name in
+        if Sys.file_exists p1 then Some p1
+        else
+          let p2 = Filename.concat (Paths.find_asset_dir "roms") name in
+          if Sys.file_exists p2 then Some p2 else None
   in
   List.find_map
     (fun (ctrl, pcm) ->

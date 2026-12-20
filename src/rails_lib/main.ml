@@ -58,6 +58,7 @@ let arglist =
           | _ -> Engine.Sound.Auto),
       "Audio backend: auto (default: mt32 -> opl2 -> ogg), mt32, opl2, or ogg";
     "--data-dir", String (fun s -> Unix.putenv "RAILS_DATA_DIR" s), "Path to directory containing game data files";
+    "--rom-dir", String (fun s -> Unix.putenv "RAILS_ROM_DIR" s), "Path to directory containing MT-32 ROM files";
   ]
 
 let check_data () =

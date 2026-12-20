@@ -21,6 +21,7 @@ type audio_backend_choice =
 
 type config = {
   data_dir : string option;
+  rom_dir : string option;
   shader : shader_choice;
   zoom : int option;
   adjust_ar : bool;
@@ -32,6 +33,7 @@ type config = {
 let default_config =
   {
     data_dir = None;
+    rom_dir = None;
     shader = No_shader;
     zoom = None;
     adjust_ar = true;
@@ -117,6 +119,8 @@ let save_config cfg =
         [
           ( "data_dir",
             match cfg.data_dir with Some d -> `String d | None -> `Null );
+          ( "rom_dir",
+            match cfg.rom_dir with Some d -> `String d | None -> `Null );
           ("shader", shader_to_json cfg.shader);
           ("zoom", match cfg.zoom with Some z -> `Int z | None -> `Null);
           ("adjust_ar", `Bool cfg.adjust_ar);
@@ -141,6 +145,11 @@ let load_config () =
         | `String s when not (String.is_empty (String.trim s)) -> Some s
         | _ -> None
       in
+      let rom_dir =
+        match json |> member "rom_dir" with
+        | `String s when not (String.is_empty (String.trim s)) -> Some s
+        | _ -> None
+      in
       let shader = json |> member "shader" |> shader_of_json in
       let zoom =
         match json |> member "zoom" with
@@ -161,7 +170,7 @@ let load_config () =
         | `Int n when n >= 0 && n <= 9 -> Some n
         | _ -> None
       in
-      { data_dir; shader; zoom; adjust_ar; audio; audio_backend; load_slot }
+      { data_dir; rom_dir; shader; zoom; adjust_ar; audio; audio_backend; load_slot }
     with _ -> default_config
 
 (* --- Asset & Executable Discovery --- *)
@@ -197,6 +206,9 @@ let build_args cfg =
   let add2 a b = args := !args @ [ a; b ] in
   (match cfg.data_dir with
   | Some d when not (String.is_empty (String.trim d)) -> add2 "--data-dir" d
+  | _ -> ());
+  (match cfg.rom_dir with
+  | Some d when not (String.is_empty (String.trim d)) -> add2 "--rom-dir" d
   | _ -> ());
   (match cfg.shader with
   | No_shader -> ()
@@ -240,6 +252,35 @@ let validate_data_dir dir_opt =
   | Error (missing, checked_dir) ->
       ( false,
         Printf.sprintf "Missing %s in %s" missing checked_dir )
+
+let validate_rom_dir rom_opt data_opt =
+  let rom_candidates = [ ("MT32_CONTROL.ROM", "MT32_PCM.ROM"); ("CM32L_CONTROL.ROM", "CM32L_PCM.ROM") ] in
+  let search_dirs =
+    let rom_d =
+      match rom_opt with
+      | Some s when not (String.is_empty (String.trim s)) -> [ String.trim s ]
+      | _ -> []
+    in
+    let data_d =
+      let custom_dir =
+        match data_opt with
+        | Some s when not (String.is_empty (String.trim s)) -> Some (String.trim s)
+        | _ -> None
+      in
+      [ Engine.Paths.get_data_dir ?custom_dir (); Engine.Paths.find_asset_dir "roms" ]
+    in
+    rom_d @ data_d
+  in
+  let check_dir dir =
+    List.exists
+      (fun (c, p) ->
+        Sys.file_exists (Filename.concat dir c)
+        && Sys.file_exists (Filename.concat dir p))
+      rom_candidates
+  in
+  match List.find_opt check_dir search_dirs with
+  | Some dir -> (true, Printf.sprintf "MT-32 ROMs OK (%s)" dir)
+  | None -> (false, "MT-32 disabled (MT32_CONTROL.ROM + MT32_PCM.ROM not found)")
 
 let bold_style = Tsdl_ttf.Ttf.Style.bold
 let ok_color = Draw.opaque (Draw.find_color "forestgreen")
@@ -295,17 +336,25 @@ let () =
     | None -> 0
   in
 
-  (* Audio backend options *)
-  let audio_choices = [ Audio_auto; Audio_mt32; Audio_opl2; Audio_ogg ] in
-  let audio_labels =
-    [|
-      "Auto (MT-32 -> OPL2 -> Recorded)";
-      "MT-32 (Munt, requires ROMs)";
-      "OPL2 (AdLib / Nuked-OPL3)";
-      "Recorded (.ogg / Amiga)";
-    |]
+  (* Audio backend options (MT-32 only available when ROMs are found) *)
+  let audio_options ~roms_ok =
+    if roms_ok then
+      ( [ Audio_auto; Audio_mt32; Audio_opl2; Audio_ogg ],
+        [|
+          "Auto (MT-32 -> OPL2 -> Recorded)";
+          "MT-32 (Munt)";
+          "OPL2 (AdLib / Nuked-OPL3)";
+          "Recorded (.ogg / Amiga)";
+        |] )
+    else
+      ( [ Audio_auto; Audio_opl2; Audio_ogg ],
+        [|
+          "Auto (OPL2 -> Recorded)";
+          "OPL2 (AdLib / Nuked-OPL3)";
+          "Recorded (.ogg / Amiga)";
+        |] )
   in
-  let audio_to_idx b =
+  let audio_to_idx choices b =
     match
       List.find_idx
         (fun c ->
@@ -315,7 +364,7 @@ let () =
           | Audio_opl2, Audio_opl2
           | Audio_ogg, Audio_ogg -> true
           | _ -> false)
-        audio_choices
+        choices
     with
     | Some (i, _) -> i
     | None -> 0
@@ -359,7 +408,44 @@ let () =
   let browse_btn = W.button "Browse..." in
   let data_status_lbl = W.label ~size:12 "" in
 
-  let refresh_data_status () =
+  let initial_rom_text = Option.get_or ~default:"" !state.rom_dir in
+  let rom_input =
+    W.text_input ~text:initial_rom_text
+      ~prompt:"Optional folder for MT32_CONTROL.ROM + MT32_PCM.ROM..." ()
+  in
+  let rom_browse_btn = W.button "Browse..." in
+  let rom_status_lbl = W.label ~size:12 "" in
+  let roms_ok_ref = ref false in
+
+  let make_audio_select ~roms_ok =
+    let choices, labels = audio_options ~roms_ok in
+    if not roms_ok && (match !state.audio_backend with Audio_mt32 -> true | _ -> false) then
+      state := { !state with audio_backend = Audio_auto };
+    let idx = audio_to_idx choices !state.audio_backend in
+    Select.create labels idx ~action:(fun i ->
+        let choice = List.nth choices i in
+        state := { !state with audio_backend = choice })
+  in
+  let audio_box = L.flat [ make_audio_select ~roms_ok:false ] in
+
+  let refresh_rom_status ~sync () =
+    let rtxt = String.trim (W.get_text rom_input) in
+    let rom_opt = if String.is_empty rtxt then None else Some rtxt in
+    let dtxt = String.trim (W.get_text data_input) in
+    let data_opt = if String.is_empty dtxt then None else Some dtxt in
+    state := { !state with rom_dir = rom_opt };
+    let is_ok, msg = validate_rom_dir rom_opt data_opt in
+    W.set_text rom_status_lbl msg;
+    let lbl = W.get_label rom_status_lbl in
+    let muted = Draw.opaque (Draw.find_color "dimgray") in
+    Bogue.Label.set_fg_color lbl (if is_ok then ok_color else muted);
+    if not (Bool.equal is_ok !roms_ok_ref) then begin
+      roms_ok_ref := is_ok;
+      L.set_rooms audio_box ~sync [ make_audio_select ~roms_ok:is_ok ]
+    end
+  in
+
+  let refresh_data_status ?(sync = false) () =
     let txt = String.trim (W.get_text data_input) in
     let dir_opt =
       if String.is_empty txt then None else Some txt
@@ -368,14 +454,20 @@ let () =
     let is_ok, msg = validate_data_dir dir_opt in
     W.set_text data_status_lbl msg;
     let lbl = W.get_label data_status_lbl in
-    Bogue.Label.set_fg_color lbl (if is_ok then ok_color else err_color)
+    Bogue.Label.set_fg_color lbl (if is_ok then ok_color else err_color);
+    refresh_rom_status ~sync ()
   in
-  refresh_data_status ();
+  refresh_data_status ~sync:false ();
 
-  (* Update status when text input changes *)
-  let on_data_input _ _ _ = refresh_data_status () in
+  (* Update status when text inputs change *)
+  let on_data_input _ _ _ = refresh_data_status ~sync:true () in
   let c_data =
     W.connect_main data_input data_input on_data_input
+      Bogue.Trigger.[ key_up; text_input ]
+  in
+  let on_rom_input _ _ _ = refresh_rom_status ~sync:true () in
+  let c_rom =
+    W.connect_main rom_input rom_input on_rom_input
       Bogue.Trigger.[ key_up; text_input ]
   in
 
@@ -400,15 +492,6 @@ let () =
         state := { !state with load_slot = choice })
   in
   let slot_box = L.flat [ make_slot_select (slot_to_idx !state.load_slot) ] in
-
-  let make_audio_select idx =
-    Select.create audio_labels idx ~action:(fun i ->
-        let choice = List.nth audio_choices i in
-        state := { !state with audio_backend = choice })
-  in
-  let audio_box =
-    L.flat [ make_audio_select (audio_to_idx !state.audio_backend) ]
-  in
 
   let ar_check, ar_lbl =
     W.check_box_with_label "Adjust aspect ratio (DOS pixels)"
@@ -457,6 +540,19 @@ let () =
       ]
   in
 
+  let rom_row =
+    L.flat ~align:Draw.Center ~sep:6
+      [ L.resident ~w:280 rom_input; L.resident rom_browse_btn ]
+  in
+  let rom_section =
+    L.tower ~sep:2
+      [
+        row "MT-32 ROMs:" rom_row;
+        L.flat ~sep:8
+          [ L.empty ~w:label_w ~h:1 (); L.resident ~w:360 rom_status_lbl ];
+      ]
+  in
+
   let options_row =
     L.flat ~align:Draw.Center ~sep:16
       [
@@ -482,6 +578,7 @@ let () =
       [
         L.resident title_lbl;
         data_section;
+        rom_section;
         row "Shader:" shader_box;
         row "Display Zoom:" zoom_box;
         row "Audio:" audio_box;
@@ -499,12 +596,22 @@ let () =
       in
       File.select_dir ~dst:main_layout start_dir (fun selected ->
           W.set_text data_input selected;
-          refresh_data_status ()));
+          refresh_data_status ~sync:true ()));
+
+  W.on_button_release rom_browse_btn ~release:(fun _ ->
+      let start_dir =
+        let cur = String.trim (W.get_text rom_input) in
+        if Engine.Paths.is_directory cur then cur else "."
+      in
+      File.select_dir ~dst:main_layout start_dir (fun selected ->
+          W.set_text rom_input selected;
+          refresh_rom_status ~sync:true ()));
 
   W.on_button_release defaults_btn ~release:(fun _ ->
       state := default_config;
       W.set_text data_input (Engine.Paths.get_data_dir ());
-      refresh_data_status ();
+      W.set_text rom_input "";
+      refresh_data_status ~sync:true ();
       W.set_state ar_check default_config.adjust_ar;
       W.set_state audio_check default_config.audio;
       L.set_rooms shader_box ~sync:true
@@ -512,7 +619,7 @@ let () =
       L.set_rooms zoom_box ~sync:true
         [ make_zoom_select (zoom_to_idx default_config.zoom) ];
       L.set_rooms audio_box ~sync:true
-        [ make_audio_select (audio_to_idx default_config.audio_backend) ];
+        [ make_audio_select ~roms_ok:!roms_ok_ref ];
       L.set_rooms slot_box ~sync:true
         [ make_slot_select (slot_to_idx default_config.load_slot) ]);
 
@@ -521,10 +628,13 @@ let () =
   W.on_button_release launch_btn ~release:(fun _ ->
       let txt = String.trim (W.get_text data_input) in
       let data_dir = if String.is_empty txt then None else Some txt in
+      let rtxt = String.trim (W.get_text rom_input) in
+      let rom_dir = if String.is_empty rtxt then None else Some rtxt in
       let cfg =
         {
           !state with
           data_dir;
+          rom_dir;
           adjust_ar = W.get_state ar_check;
           audio = W.get_state audio_check;
         }
@@ -549,6 +659,6 @@ let () =
 
   let shortcuts = Main.shortcuts_of_list [ Main.exit_on_escape ] in
   let board =
-    Main.of_layout ~shortcuts ~connections:[ c_data; c_ar; c_audio ] main_layout
+    Main.of_layout ~shortcuts ~connections:[ c_data; c_rom; c_ar; c_audio ] main_layout
   in
   Main.run board
