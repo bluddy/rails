@@ -26,6 +26,8 @@ depends: [
   "logs"
   "re"
   "camlzip"
+  "bogue"
+  "yojson"
   "ppx_import"
   "ppx_deriving"
   "ppx_hash"

@@ -7,6 +7,7 @@ ROOT_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 EXE_PATH="${1:-${ROOT_DIR}/_build/default/src/rails_run.exe}"
 VERSION="${2:-dev}"
 OUTPUT_TAR="${3:-rails-${VERSION}-linux-x86_64.tar.gz}"
+LAUNCHER_PATH="${4:-${ROOT_DIR}/_build/default/src/launcher/rails_launcher.exe}"
 
 STAGE_DIR="${ROOT_DIR}/stage-linux"
 rm -rf "$STAGE_DIR"
@@ -15,6 +16,10 @@ mkdir -p "$STAGE_DIR/rails/data"
 echo "==> Preparing Linux portable package..."
 cp "$EXE_PATH" "$STAGE_DIR/rails/rails"
 chmod +x "$STAGE_DIR/rails/rails"
+if [ -f "$LAUNCHER_PATH" ]; then
+    cp "$LAUNCHER_PATH" "$STAGE_DIR/rails/rails-launcher"
+    chmod +x "$STAGE_DIR/rails/rails-launcher"
+fi
 
 cp -r "${ROOT_DIR}/shaders" "$STAGE_DIR/rails/"
 cp -r "${ROOT_DIR}/sound" "$STAGE_DIR/rails/"

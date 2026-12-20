@@ -8,6 +8,7 @@ EXE_PATH="${1:-${ROOT_DIR}/_build/default/src/rails_run.exe}"
 VERSION="${2:-dev}"
 ARCH="${3:-arm64}"
 OUTPUT_ZIP="${4:-rails-${VERSION}-macos-${ARCH}.zip}"
+LAUNCHER_PATH="${5:-${ROOT_DIR}/_build/default/src/launcher/rails_launcher.exe}"
 
 STAGE_DIR="${ROOT_DIR}/stage-macos"
 rm -rf "$STAGE_DIR"
@@ -22,6 +23,10 @@ mkdir -p "$MACOS_DIR" "$RESOURCES_DIR/data" "$FRAMEWORKS_DIR"
 echo "==> Preparing macOS App Bundle..."
 cp "$EXE_PATH" "$MACOS_DIR/rails"
 chmod +x "$MACOS_DIR/rails"
+if [ -f "$LAUNCHER_PATH" ]; then
+    cp "$LAUNCHER_PATH" "$MACOS_DIR/rails-launcher"
+    chmod +x "$MACOS_DIR/rails-launcher"
+fi
 
 cp -r "${ROOT_DIR}/shaders" "$RESOURCES_DIR/"
 cp -r "${ROOT_DIR}/sound" "$RESOURCES_DIR/"
@@ -80,16 +85,22 @@ fi
 if command -v dylibbundler >/dev/null 2>&1; then
     echo "==> Bundling dynamic libraries using dylibbundler..."
     dylibbundler -od -b -x "$MACOS_DIR/rails" -d "$FRAMEWORKS_DIR" -p "@executable_path/../Frameworks"
+    if [ -f "$MACOS_DIR/rails-launcher" ]; then
+        dylibbundler -od -b -x "$MACOS_DIR/rails-launcher" -d "$FRAMEWORKS_DIR" -p "@executable_path/../Frameworks"
+    fi
 elif command -v otool >/dev/null 2>&1; then
     echo "==> Collecting Homebrew dylibs manually..."
-    # Find SDL2 and SDL2_mixer in Homebrew prefix
-    BREW_PREFIX="$(brew --prefix 2>/dev/null || echo "/opt/homebrew")"
-    for dylib in $(otool -L "$MACOS_DIR/rails" | awk '{print $1}' | grep -E '(SDL2|SDL2_mixer)'); do
-        if [ -f "$dylib" ]; then
-            cp "$dylib" "$FRAMEWORKS_DIR/"
-            base=$(basename "$dylib")
-            install_name_tool -change "$dylib" "@executable_path/../Frameworks/$base" "$MACOS_DIR/rails"
-        fi
+    for bin in "$MACOS_DIR/rails" "$MACOS_DIR/rails-launcher"; do
+        [ -f "$bin" ] || continue
+        for dylib in $(otool -L "$bin" | awk '{print $1}' | grep -E '(SDL2|SDL2_mixer|SDL2_ttf|SDL2_image)'); do
+            if [ -f "$dylib" ]; then
+                base=$(basename "$dylib")
+                if [ ! -f "$FRAMEWORKS_DIR/$base" ]; then
+                    cp "$dylib" "$FRAMEWORKS_DIR/"
+                fi
+                install_name_tool -change "$dylib" "@executable_path/../Frameworks/$base" "$bin"
+            fi
+        done
     done
 fi
 

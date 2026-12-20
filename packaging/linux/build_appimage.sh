@@ -6,6 +6,7 @@ ROOT_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 
 EXE_PATH="${1:-${ROOT_DIR}/_build/default/src/rails_run.exe}"
 OUTPUT_NAME="${2:-rails-linux-x86_64.AppImage}"
+LAUNCHER_PATH="${3:-${ROOT_DIR}/_build/default/src/launcher/rails_launcher.exe}"
 
 if [ ! -f "$EXE_PATH" ]; then
     echo "Executable not found at: $EXE_PATH"
@@ -20,6 +21,10 @@ mkdir -p "$APP_DIR/usr/bin" "$APP_DIR/usr/lib" "$APP_DIR/usr/share/rails/data"
 echo "==> Copying binary..."
 cp "$EXE_PATH" "$APP_DIR/usr/bin/rails"
 chmod +x "$APP_DIR/usr/bin/rails"
+if [ -f "$LAUNCHER_PATH" ]; then
+    cp "$LAUNCHER_PATH" "$APP_DIR/usr/bin/rails-launcher"
+    chmod +x "$APP_DIR/usr/bin/rails-launcher"
+fi
 
 echo "==> Copying assets..."
 cp -r "${ROOT_DIR}/shaders" "$APP_DIR/usr/share/rails/"
@@ -70,7 +75,11 @@ if [ -z "$RAILS_DATA_DIR" ] && [ -d "$PWD/data" ]; then
     export RAILS_DATA_DIR="$PWD/data"
 fi
 
-exec "$HERE/usr/bin/rails" "$@"
+if [ $# -gt 0 ] || [ ! -x "$HERE/usr/bin/rails-launcher" ]; then
+    exec "$HERE/usr/bin/rails" "$@"
+else
+    exec "$HERE/usr/bin/rails-launcher"
+fi
 EOF
 chmod +x "$APP_DIR/AppRun"
 
@@ -87,6 +96,8 @@ copy_lib() {
 
 copy_lib "libSDL2-2.0.so.0"
 copy_lib "libSDL2_mixer-2.0.so.0"
+copy_lib "libSDL2_ttf-2.0.so.0"
+copy_lib "libSDL2_image-2.0.so.0"
 copy_lib "libvorbisfile.so.3"
 copy_lib "libvorbis.so.0"
 copy_lib "libogg.so.0"

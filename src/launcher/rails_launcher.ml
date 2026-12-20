@@ -1,0 +1,486 @@
+open Containers
+module W = Bogue.Widget
+module L = Bogue.Layout
+module Main = Bogue.Main
+module Select = Bogue.Select
+module File = Bogue.File
+module Popup = Bogue.Popup
+module Draw = Bogue.Draw
+module Space = Bogue.Space
+
+type shader_choice =
+  | Default_shader
+  | No_shader
+  | Named_shader of string
+
+type config = {
+  data_dir : string option;
+  shader : shader_choice;
+  zoom : int option;
+  adjust_ar : bool;
+  audio : bool;
+  load_slot : int option;
+}
+
+let default_config =
+  {
+    data_dir = None;
+    shader = Default_shader;
+    zoom = None;
+    adjust_ar = true;
+    audio = true;
+    load_slot = None;
+  }
+
+let required_data_files =
+  [
+    "EASTUS.PIC";
+    "WESTUS.PIC";
+    "CITIES0.DTA";
+    "SPRITES.PIC";
+    "TRACKS.PIC";
+    "TITLEM.PAN";
+    "FONTS.RR";
+  ]
+
+(* --- Config Persistence --- *)
+
+let ensure_dir dir =
+  let rec mkdir_p d =
+    if String.is_empty d || String.equal d "." || String.equal d "/" then ()
+    else if Sys.file_exists d then ()
+    else begin
+      let parent = Filename.dirname d in
+      if not (String.equal parent d) then mkdir_p parent;
+      try Unix.mkdir d 0o755 with Unix.Unix_error (Unix.EEXIST, _, _) -> ()
+    end
+  in
+  mkdir_p dir
+
+let config_dir () =
+  if Sys.win32 then
+    match Engine.Paths.get_env_opt "APPDATA" with
+    | Some appdata -> Filename.concat appdata "Rails"
+    | None -> Engine.Paths.exe_dir
+  else
+    match Engine.Paths.get_env_opt "HOME" with
+    | Some home when Sys.file_exists (Filename.concat home "Library/Application Support") ->
+        Filename.concat home "Library/Application Support/Rails"
+    | Some home ->
+        let base =
+          match Engine.Paths.get_env_opt "XDG_CONFIG_HOME" with
+          | Some xdg -> xdg
+          | None -> Filename.concat home ".config"
+        in
+        Filename.concat base "rails"
+    | None -> Engine.Paths.exe_dir
+
+let config_path () = Filename.concat (config_dir ()) "launcher.json"
+
+let shader_to_json = function
+  | Default_shader -> `String "default"
+  | No_shader -> `String "none"
+  | Named_shader s -> `String ("named:" ^ s)
+
+let shader_of_json = function
+  | `String "none" -> No_shader
+  | `String s when String.starts_with ~prefix:"named:" s ->
+      Named_shader (String.sub s 6 (String.length s - 6))
+  | _ -> Default_shader
+
+let save_config cfg =
+  try
+    let dir = config_dir () in
+    ensure_dir dir;
+    let json =
+      `Assoc
+        [
+          ( "data_dir",
+            match cfg.data_dir with Some d -> `String d | None -> `Null );
+          ("shader", shader_to_json cfg.shader);
+          ("zoom", match cfg.zoom with Some z -> `Int z | None -> `Null);
+          ("adjust_ar", `Bool cfg.adjust_ar);
+          ("audio", `Bool cfg.audio);
+          ( "load_slot",
+            match cfg.load_slot with Some n -> `Int n | None -> `Null );
+        ]
+    in
+    Yojson.Safe.to_file (config_path ()) json
+  with _ -> ()
+
+let load_config () =
+  let path = config_path () in
+  if not (Sys.file_exists path) then default_config
+  else
+    try
+      let json = Yojson.Safe.from_file path in
+      let open Yojson.Safe.Util in
+      let data_dir =
+        match json |> member "data_dir" with
+        | `String s when not (String.is_empty (String.trim s)) -> Some s
+        | _ -> None
+      in
+      let shader = json |> member "shader" |> shader_of_json in
+      let zoom =
+        match json |> member "zoom" with
+        | `Int z when z >= 1 && z <= 6 -> Some z
+        | _ -> None
+      in
+      let adjust_ar =
+        match json |> member "adjust_ar" with `Bool b -> b | _ -> true
+      in
+      let audio =
+        match json |> member "audio" with `Bool b -> b | _ -> true
+      in
+      let load_slot =
+        match json |> member "load_slot" with
+        | `Int n when n >= 0 && n <= 9 -> Some n
+        | _ -> None
+      in
+      { data_dir; shader; zoom; adjust_ar; audio; load_slot }
+    with _ -> default_config
+
+(* --- Asset & Executable Discovery --- *)
+
+let discover_shaders () =
+  let dir = Engine.Paths.find_asset_dir "shaders" in
+  if not (Engine.Paths.is_directory dir) then []
+  else
+    try
+      Sys.readdir dir |> Array.to_list
+      |> List.filter (fun f -> Filename.check_suffix f ".glsl")
+      |> List.map Filename.chop_extension
+      |> List.sort String.compare
+    with _ -> []
+
+let find_rails_exe () =
+  let exe_name = if Sys.win32 then "rails.exe" else "rails" in
+  let candidates =
+    [
+      Filename.concat Engine.Paths.exe_dir exe_name;
+      Filename.concat Engine.Paths.exe_dir "rails_run.exe";
+      Filename.concat (Filename.dirname Engine.Paths.exe_dir) "rails_run.exe";
+      Filename.concat "." exe_name;
+    ]
+  in
+  match List.find_opt Sys.file_exists candidates with
+  | Some p -> Some p
+  | None -> None
+
+let build_args cfg =
+  let args = ref [] in
+  let add a = args := !args @ [ a ] in
+  let add2 a b = args := !args @ [ a; b ] in
+  (match cfg.data_dir with
+  | Some d when not (String.is_empty (String.trim d)) -> add2 "--data-dir" d
+  | _ -> ());
+  (match cfg.shader with
+  | Default_shader -> ()
+  | No_shader -> add "--no-shader"
+  | Named_shader name -> add2 "--shader" name);
+  (match cfg.zoom with
+  | Some z -> add2 "--zoom" (string_of_int z)
+  | None -> ());
+  if not cfg.adjust_ar then add "--no-adjust-ar";
+  if not cfg.audio then add "--no-audio";
+  (match cfg.load_slot with
+  | Some n -> add2 "--load" (string_of_int n)
+  | None -> ());
+  !args
+
+let spawn_rails exe args =
+  let argv = Array.of_list (exe :: args) in
+  let _pid =
+    Unix.create_process exe argv Unix.stdin Unix.stdout Unix.stderr
+  in
+  ()
+
+(* --- UI Helpers --- *)
+
+let validate_data_dir dir_opt =
+  let custom_dir =
+    match dir_opt with
+    | Some s when not (String.is_empty (String.trim s)) -> Some (String.trim s)
+    | _ -> None
+  in
+  match Engine.Paths.check_data_files ?data_dir:custom_dir required_data_files with
+  | Ok () ->
+      let resolved = Engine.Paths.get_data_dir ?custom_dir () in
+      (true, Printf.sprintf "Data files OK (%s)" resolved)
+  | Error (missing, checked_dir) ->
+      ( false,
+        Printf.sprintf "Missing %s in %s" missing checked_dir )
+
+let bold_style = Tsdl_ttf.Ttf.Style.bold
+let ok_color = Draw.opaque (Draw.find_color "forestgreen")
+let err_color = Draw.opaque (Draw.find_color "crimson")
+
+let () =
+  let state = ref (load_config ()) in
+  let shaders = discover_shaders () in
+
+  (* Shader options *)
+  let shader_choices =
+    [ Default_shader; No_shader ]
+    @ List.map (fun s -> Named_shader s) shaders
+  in
+  let shader_labels =
+    Array.of_list
+      ([ "Default (Auto EGA shader)"; "None (Unfiltered pixels)" ]
+      @ shaders)
+  in
+  let shader_to_idx s =
+    match
+      List.find_idx
+        (fun c ->
+          match (c, s) with
+          | Default_shader, Default_shader -> true
+          | No_shader, No_shader -> true
+          | Named_shader a, Named_shader b -> String.equal a b
+          | _ -> false)
+        shader_choices
+    with
+    | Some (i, _) -> i
+    | None -> 0
+  in
+
+  (* Zoom options *)
+  let zoom_choices = [ None; Some 1; Some 2; Some 3; Some 4; Some 5; Some 6 ] in
+  let zoom_labels =
+    [|
+      "Auto (Fit screen)";
+      "1x (320x200)";
+      "2x (640x400)";
+      "3x (960x600)";
+      "4x (1280x800)";
+      "5x (1600x1000)";
+      "6x (1920x1200)";
+    |]
+  in
+  let zoom_to_idx z =
+    match
+      List.find_idx (fun c -> Option.equal Int.equal c z) zoom_choices
+    with
+    | Some (i, _) -> i
+    | None -> 0
+  in
+
+  (* Save slot options *)
+  let slot_choices =
+    None :: List.init 10 (fun i -> Some i)
+  in
+  let slot_labels =
+    Array.of_list
+      ("New Game"
+      :: List.init 10 (fun i ->
+             let fname = Printf.sprintf "game%d.sav" i in
+             if Sys.file_exists fname then
+               Printf.sprintf "Load Slot %d (saved)" i
+             else Printf.sprintf "Load Slot %d" i))
+  in
+  let slot_to_idx s =
+    match
+      List.find_idx (fun c -> Option.equal Int.equal c s) slot_choices
+    with
+    | Some (i, _) -> i
+    | None -> 0
+  in
+
+  (* Widgets *)
+  let title_lbl =
+    W.label ~size:16 ~style:bold_style "Railroad Tycoon Launcher"
+  in
+
+  let initial_data_text =
+    match !state.data_dir with
+    | Some d -> d
+    | None -> Engine.Paths.get_data_dir ()
+  in
+  let data_input =
+    W.text_input ~text:initial_data_text
+      ~prompt:"Path to original Railroad Tycoon data folder..." ()
+  in
+  let browse_btn = W.button "Browse..." in
+  let data_status_lbl = W.label ~size:12 "" in
+
+  let refresh_data_status () =
+    let txt = String.trim (W.get_text data_input) in
+    let dir_opt =
+      if String.is_empty txt then None else Some txt
+    in
+    state := { !state with data_dir = dir_opt };
+    let is_ok, msg = validate_data_dir dir_opt in
+    W.set_text data_status_lbl msg;
+    let lbl = W.get_label data_status_lbl in
+    Bogue.Label.set_fg_color lbl (if is_ok then ok_color else err_color)
+  in
+  refresh_data_status ();
+
+  (* Update status when text input changes *)
+  let on_data_input _ _ _ = refresh_data_status () in
+  let c_data =
+    W.connect_main data_input data_input on_data_input
+      Bogue.Trigger.[ key_up; text_input ]
+  in
+
+  (* Select containers so Restore Defaults can reset dropdowns cleanly *)
+  let make_shader_select idx =
+    Select.create shader_labels idx ~action:(fun i ->
+        let choice = List.nth shader_choices i in
+        state := { !state with shader = choice })
+  in
+  let shader_box = L.flat [ make_shader_select (shader_to_idx !state.shader) ] in
+
+  let make_zoom_select idx =
+    Select.create zoom_labels idx ~action:(fun i ->
+        let choice = List.nth zoom_choices i in
+        state := { !state with zoom = choice })
+  in
+  let zoom_box = L.flat [ make_zoom_select (zoom_to_idx !state.zoom) ] in
+
+  let make_slot_select idx =
+    Select.create slot_labels idx ~action:(fun i ->
+        let choice = List.nth slot_choices i in
+        state := { !state with load_slot = choice })
+  in
+  let slot_box = L.flat [ make_slot_select (slot_to_idx !state.load_slot) ] in
+
+  let ar_check, ar_lbl =
+    W.check_box_with_label "Adjust aspect ratio (DOS pixels)"
+  in
+  W.set_state ar_check !state.adjust_ar;
+  let on_ar _ _ _ =
+    state := { !state with adjust_ar = W.get_state ar_check }
+  in
+  let c_ar =
+    W.connect_main ar_check ar_check on_ar [ Bogue.Trigger.var_changed ]
+  in
+
+  let audio_check, audio_lbl =
+    W.check_box_with_label "Enable audio"
+  in
+  W.set_state audio_check !state.audio;
+  let on_audio _ _ _ =
+    state := { !state with audio = W.get_state audio_check }
+  in
+  let c_audio =
+    W.connect_main audio_check audio_check on_audio [ Bogue.Trigger.var_changed ]
+  in
+
+  (* Buttons *)
+  let defaults_btn = W.button "Restore Defaults" in
+  let launch_btn = W.button "Launch Game" in
+  let quit_btn = W.button "Quit" in
+
+  (* Layout *)
+  let label_w = 110 in
+  let row lbl_text content =
+    let lbl = L.resident ~w:label_w (W.label ~style:bold_style lbl_text) in
+    L.flat ~align:Draw.Center ~sep:8 [ lbl; content ]
+  in
+
+  let data_row =
+    L.flat ~align:Draw.Center ~sep:6
+      [ L.resident ~w:280 data_input; L.resident browse_btn ]
+  in
+  let data_section =
+    L.tower ~sep:2
+      [
+        row "Data Dir:" data_row;
+        L.flat ~sep:8
+          [ L.empty ~w:label_w ~h:1 (); L.resident ~w:360 data_status_lbl ];
+      ]
+  in
+
+  let options_row =
+    L.flat ~align:Draw.Center ~sep:16
+      [
+        L.flat ~align:Draw.Center ~sep:6
+          [ L.resident ar_check; L.resident ar_lbl ];
+        L.flat ~align:Draw.Center ~sep:6
+          [ L.resident audio_check; L.resident audio_lbl ];
+      ]
+  in
+
+  let buttons_row =
+    L.flat ~align:Draw.Center ~sep:10
+      [
+        L.resident defaults_btn;
+        Space.hfill ();
+        L.resident quit_btn;
+        L.resident launch_btn;
+      ]
+  in
+
+  let main_layout =
+    L.tower ~margins:12 ~sep:8
+      [
+        L.resident title_lbl;
+        data_section;
+        row "Shader:" shader_box;
+        row "Display Zoom:" zoom_box;
+        options_row;
+        row "Start Mode:" slot_box;
+        buttons_row;
+      ]
+  in
+
+  (* Button Actions *)
+  W.on_button_release browse_btn ~release:(fun _ ->
+      let start_dir =
+        let cur = String.trim (W.get_text data_input) in
+        if Engine.Paths.is_directory cur then cur else "."
+      in
+      File.select_dir ~dst:main_layout start_dir (fun selected ->
+          W.set_text data_input selected;
+          refresh_data_status ()));
+
+  W.on_button_release defaults_btn ~release:(fun _ ->
+      state := default_config;
+      W.set_text data_input (Engine.Paths.get_data_dir ());
+      refresh_data_status ();
+      W.set_state ar_check default_config.adjust_ar;
+      W.set_state audio_check default_config.audio;
+      L.set_rooms shader_box ~sync:true
+        [ make_shader_select (shader_to_idx default_config.shader) ];
+      L.set_rooms zoom_box ~sync:true
+        [ make_zoom_select (zoom_to_idx default_config.zoom) ];
+      L.set_rooms slot_box ~sync:true
+        [ make_slot_select (slot_to_idx default_config.load_slot) ]);
+
+  W.on_button_release quit_btn ~release:(fun _ -> raise Main.Exit);
+
+  W.on_button_release launch_btn ~release:(fun _ ->
+      let txt = String.trim (W.get_text data_input) in
+      let data_dir = if String.is_empty txt then None else Some txt in
+      let cfg =
+        {
+          !state with
+          data_dir;
+          adjust_ar = W.get_state ar_check;
+          audio = W.get_state audio_check;
+        }
+      in
+      save_config cfg;
+      match find_rails_exe () with
+      | None ->
+          Popup.info
+            "Could not find the 'rails' game executable in the current directory."
+            main_layout
+      | Some exe ->
+          (try
+             spawn_rails exe (build_args cfg);
+             raise Main.Exit
+           with
+          | Main.Exit -> raise Main.Exit
+          | exn ->
+              Popup.info
+                (Printf.sprintf "Failed to launch game:\n%s"
+                   (Printexc.to_string exn))
+                main_layout));
+
+  let shortcuts = Main.shortcuts_of_list [ Main.exit_on_escape ] in
+  let board =
+    Main.of_layout ~shortcuts ~connections:[ c_data; c_ar; c_audio ] main_layout
+  in
+  Main.run board

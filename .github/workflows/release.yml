@@ -26,7 +26,7 @@ jobs:
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libsdl2-dev libsdl2-mixer-dev libgl1-mesa-dev libasound2-dev libpulse-dev libfuse2t64
+          sudo apt-get install -y libsdl2-dev libsdl2-mixer-dev libsdl2-ttf-dev libsdl2-image-dev libgl1-mesa-dev libasound2-dev libpulse-dev libfuse2t64
 
       - name: Set up OCaml
         uses: ocaml/setup-ocaml@v3
@@ -39,10 +39,11 @@ jobs:
       # "Cannot find libSDL2_mixer-2.0.so.0". The Windows support and the
       # exe-directory search fix are merged on the tsdl-mixer git branch but
       # not yet released to opam. Remove this pin once tsdl-mixer >= 0.7 is out.
-      - name: Pin tsdl-mixer to Windows-compatible branch
+      - name: Pin tsdl-mixer and tsdl-image to Windows-compatible branches
         shell: bash
         run: |
           opam pin add tsdl-mixer "git+https://github.com/bluddy/tsdl-mixer.git#fix-windows-dll-search" -y
+          opam pin add tsdl-image "git+https://github.com/bluddy/tsdl-image.git#fix-windows-dll-search" -y
 
       - name: Install OPAM dependencies
         run: |
@@ -74,8 +75,8 @@ jobs:
           VERSION="${{ steps.version.outputs.val }}"
           wget -q https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
           chmod +x appimagetool-x86_64.AppImage
-          APPIMAGETOOL="$(pwd)/appimagetool-x86_64.AppImage" ./packaging/linux/build_appimage.sh _build/default/src/rails_run.exe "rails-${VERSION}-linux-x86_64.AppImage"
-          ./packaging/linux/build_tarball.sh _build/default/src/rails_run.exe "$VERSION" "rails-${VERSION}-linux-x86_64.tar.gz"
+          APPIMAGETOOL="$(pwd)/appimagetool-x86_64.AppImage" ./packaging/linux/build_appimage.sh _build/default/src/rails_run.exe "rails-${VERSION}-linux-x86_64.AppImage" _build/default/src/launcher/rails_launcher.exe
+          ./packaging/linux/build_tarball.sh _build/default/src/rails_run.exe "$VERSION" "rails-${VERSION}-linux-x86_64.tar.gz" _build/default/src/launcher/rails_launcher.exe
 
       - name: Upload Linux Artifacts
         uses: actions/upload-artifact@v4
@@ -123,6 +124,16 @@ jobs:
           tar --force-local -xzf "$TMP_DIR/mixer-mingw.tar.gz" -C "$TMP_DIR"
           cp -rf "$TMP_DIR"/SDL2_mixer-2.8.0/x86_64-w64-mingw32/* "$MINGW_SYSROOT/"
 
+          echo "==> Downloading official SDL2_ttf 2.22.0 MinGW dev libraries..."
+          curl -sL "https://github.com/libsdl-org/SDL_ttf/releases/download/release-2.22.0/SDL2_ttf-devel-2.22.0-mingw.tar.gz" -o "$TMP_DIR/ttf-mingw.tar.gz"
+          tar --force-local -xzf "$TMP_DIR/ttf-mingw.tar.gz" -C "$TMP_DIR"
+          cp -rf "$TMP_DIR"/SDL2_ttf-2.22.0/x86_64-w64-mingw32/* "$MINGW_SYSROOT/"
+
+          echo "==> Downloading official SDL2_image 2.8.2 MinGW dev libraries..."
+          curl -sL "https://github.com/libsdl-org/SDL_image/releases/download/release-2.8.2/SDL2_image-devel-2.8.2-mingw.tar.gz" -o "$TMP_DIR/image-mingw.tar.gz"
+          tar --force-local -xzf "$TMP_DIR/image-mingw.tar.gz" -C "$TMP_DIR"
+          cp -rf "$TMP_DIR"/SDL2_image-2.8.2/x86_64-w64-mingw32/* "$MINGW_SYSROOT/"
+
           # Fix prefix, libdir, includedir and normalize Libs for OCaml linking.
           # We only link -lSDL2 and -lSDL2_mixer; removing -lmingw32, -lSDL2main, -mwindows, -Dmain=SDL_main
           # prevents hijacking the entry point (which causes undefined reference to wWinMain) and flexlink errors.
@@ -136,6 +147,15 @@ jobs:
           sed -i 's|^libdir=.*|libdir=${prefix}/lib|' "$MINGW_SYSROOT/lib/pkgconfig/SDL2_mixer.pc"
           sed -i 's|^includedir=.*|includedir=${prefix}/include|' "$MINGW_SYSROOT/lib/pkgconfig/SDL2_mixer.pc"
           sed -i 's|^Libs:.*|Libs: -L${libdir} -lSDL2_mixer|' "$MINGW_SYSROOT/lib/pkgconfig/SDL2_mixer.pc"
+
+          for pc in SDL2_ttf SDL2_image; do
+            if [ -f "$MINGW_SYSROOT/lib/pkgconfig/${pc}.pc" ]; then
+              sed -i 's|^prefix=.*|prefix=/usr/x86_64-w64-mingw32/sys-root/mingw|' "$MINGW_SYSROOT/lib/pkgconfig/${pc}.pc"
+              sed -i 's|^libdir=.*|libdir=${prefix}/lib|' "$MINGW_SYSROOT/lib/pkgconfig/${pc}.pc"
+              sed -i 's|^includedir=.*|includedir=${prefix}/include|' "$MINGW_SYSROOT/lib/pkgconfig/${pc}.pc"
+              sed -i "s|^Libs:.*|Libs: -L\${libdir} -l${pc}|" "$MINGW_SYSROOT/lib/pkgconfig/${pc}.pc"
+            fi
+          done
 
           # Copy .pc files to Cygwin default pkgconfig search paths
           mkdir -p "$CYG_ROOT/usr/lib/pkgconfig" "$CYG_ROOT/lib/pkgconfig"
@@ -158,13 +178,14 @@ jobs:
       # exe-directory search fix are on the tsdl-mixer git branch but not yet
       # released to opam. Pinned here (after MinGW SDL is configured, since
       # building tsdl requires sdl2.pc). Remove once tsdl-mixer >= 0.7 is out.
-      - name: Pin tsdl-mixer to Windows-compatible branch
+      - name: Pin tsdl-mixer and tsdl-image to Windows-compatible branches
         shell: bash
         env:
           MSYS2_ENV_CONV_EXCL: "PKG_CONFIG_PATH"
           PKG_CONFIG_PATH: "/usr/x86_64-w64-mingw32/sys-root/mingw/lib/pkgconfig:/usr/x86_64-w64-mingw32/sys-root/mingw/share/pkgconfig"
         run: |
           opam pin add tsdl-mixer "git+https://github.com/bluddy/tsdl-mixer.git#fix-windows-dll-search" -y
+          opam pin add tsdl-image "git+https://github.com/bluddy/tsdl-image.git#fix-windows-dll-search" -y
 
       - name: Install OPAM dependencies
         shell: bash
@@ -198,7 +219,7 @@ jobs:
         shell: bash
         run: |
           VERSION="${{ steps.version.outputs.val }}"
-          ./packaging/windows/package_windows.sh _build/default/src/rails_run.exe "$VERSION" "rails-${VERSION}-windows-x86_64.zip"
+          ./packaging/windows/package_windows.sh _build/default/src/rails_run.exe "$VERSION" "rails-${VERSION}-windows-x86_64.zip" _build/default/src/launcher/rails_launcher.exe
 
       - name: Upload Windows Artifact
         uses: actions/upload-artifact@v4
@@ -221,7 +242,7 @@ jobs:
 
       - name: Install system dependencies
         run: |
-          brew install sdl2 sdl2_mixer
+          brew install sdl2 sdl2_mixer sdl2_ttf sdl2_image
 
       - name: Set up OCaml
         uses: ocaml/setup-ocaml@v3
@@ -234,10 +255,11 @@ jobs:
       # "Cannot find libSDL2_mixer-2.0.so.0". The Windows support and the
       # exe-directory search fix are merged on the tsdl-mixer git branch but
       # not yet released to opam. Remove this pin once tsdl-mixer >= 0.7 is out.
-      - name: Pin tsdl-mixer to Windows-compatible branch
+      - name: Pin tsdl-mixer and tsdl-image to Windows-compatible branches
         shell: bash
         run: |
           opam pin add tsdl-mixer "git+https://github.com/bluddy/tsdl-mixer.git#fix-windows-dll-search" -y
+          opam pin add tsdl-image "git+https://github.com/bluddy/tsdl-image.git#fix-windows-dll-search" -y
 
       - name: Install OPAM dependencies
         run: |
@@ -263,7 +285,7 @@ jobs:
         shell: bash
         run: |
           VERSION="${{ steps.version.outputs.val }}"
-          ./packaging/macos/package_macos.sh _build/default/src/rails_run.exe "$VERSION" "${{ matrix.arch }}" "rails-${VERSION}-macos-${{ matrix.arch }}.zip"
+          ./packaging/macos/package_macos.sh _build/default/src/rails_run.exe "$VERSION" "${{ matrix.arch }}" "rails-${VERSION}-macos-${{ matrix.arch }}.zip" _build/default/src/launcher/rails_launcher.exe
 
       - name: Upload macOS Artifact (${{ matrix.arch }})
         uses: actions/upload-artifact@v4

@@ -1,0 +1,13 @@
+(executable
+  (public_name rails-launcher)
+  (name rails_launcher)
+  (libraries bogue engine containers yojson unix tsdl-ttf)
+  (modes exe))
+
+(alias
+  (name rails-launcher)
+  (deps rails_launcher.exe))
+
+(env
+  (dev
+    (flags (:standard -warn-error -A -w -30))))

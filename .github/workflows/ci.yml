@@ -19,7 +19,7 @@ jobs:
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libsdl2-dev libsdl2-mixer-dev libgl1-mesa-dev libasound2-dev libpulse-dev
+          sudo apt-get install -y libsdl2-dev libsdl2-mixer-dev libsdl2-ttf-dev libsdl2-image-dev libgl1-mesa-dev libasound2-dev libpulse-dev
 
       - name: Set up OCaml
         uses: ocaml/setup-ocaml@v3
@@ -28,9 +28,10 @@ jobs:
 
       # tsdl-mixer 0.6 on opam has no Windows DLL support (hardcodes the Linux
       # .so name). Pin to the fixed branch until it is released to opam.
-      - name: Pin tsdl-mixer to Windows-compatible branch
+      - name: Pin tsdl-mixer and tsdl-image to Windows-compatible branches
         run: |
           opam pin add tsdl-mixer "git+https://github.com/bluddy/tsdl-mixer.git#fix-windows-dll-search" -y
+          opam pin add tsdl-image "git+https://github.com/bluddy/tsdl-image.git#fix-windows-dll-search" -y
 
       - name: Install OPAM dependencies
         run: |
