@@ -171,7 +171,7 @@ let get_track_length player_idx v =
 let players_and_ai v =
   Iter.append (Owner.Map.keys v.players) (Ai.ai_iter v.ai)
 
-let is_illegal = function `Illegal -> true | _ -> false
+let is_illegal = function `Illegal | `MustConnect -> true | _ -> false
 
 let check_build_station ?(union_station=false) ?(rate_war=false) x y player_idx station_type v =
   (* rate_war is only used by the internal system *)
@@ -326,6 +326,9 @@ let _build_tunnel loc ~dir player_idx v =
   | _ -> v
 
 let check_build_track loc ~dir player_idx v =
+  let player = Player.get player_idx v.players in
+  if Player.track_pieces player > 0 && Option.is_none (Trackmap.get loc v.track) then `MustConnect
+  else
   (* First check the tilemap, then the trackmap *)
   match Tilemap.check_build_track loc ~dir v.params v.map with
   | `Bridge when Trackmap.check_build_stretch loc ~dir player_idx ~length:2 v.track -> `Bridge

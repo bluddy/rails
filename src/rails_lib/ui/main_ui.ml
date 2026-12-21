@@ -668,6 +668,8 @@ let handle_view_action_ player_idx (s:State.t) view_action v =
       {v with mode=BuildHighGrade modal}, nobaction
   | `OutOfFunds ->
       make_msgbox s v "Out Of Funds!"
+  | `MustConnect ->
+      make_msgbox ~x:80 ~y:100 s v "Must connect to\nexisting track."
   | `ShowTileInfo (x, y, tile) ->
       let info = Tile.Info.get (B.get_region s.backend) tile in
       let open Menu.MsgBox in

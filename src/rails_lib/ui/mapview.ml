@@ -347,6 +347,7 @@ let handle_event (s:State.t) (v:t) (event:Event.t) ~(minimap:Utils.rect) =
             | `Bridge -> v, `BuildBridge(msg ()) 
             | `Tunnel g -> v, `HighGradeTrack(msg (), g, true)
             | `Illegal -> v, `NoAction
+            | `MustConnect -> v, `MustConnect
             | `OutOfFunds -> v, `OutOfFunds
           else
             (* Remove Track *)
