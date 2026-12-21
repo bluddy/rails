@@ -62,6 +62,12 @@ let s_of_response = function
 let%expect_test "river track diag bend" =
   let map = river_bend () in
   check_build_track (0, 0) ~dir:Dir.DownRight params map |> s_of_response |> print_string;
+  [%expect {| Bridge |}]
+
+let%expect_test "river track diag two water tiles illegal" =
+  let map = river_bend () in
+  set_tile (2, 2) (Tile.River (Dir.Set.of_list [Dir.Up; Dir.Down])) map;
+  check_build_track (0, 0) ~dir:Dir.DownRight params map |> s_of_response |> print_string;
   [%expect {| Illegal |}]
 
 let%expect_test "river track down" =
