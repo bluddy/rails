@@ -118,6 +118,8 @@ let get_data_dir ?custom_dir () =
       | None -> "./data"
 
 let resolve_data_path ?data_dir filename =
+  if not (Filename.is_relative filename) then filename
+  else
   let clean_name =
     if String.starts_with ~prefix:"./data/" filename
        || String.starts_with ~prefix:".\\data\\" filename then

@@ -173,7 +173,7 @@ let handle_event (s:State.t) v (event:Event.t) =
       | _ -> assert false
     in
     let b_action = Backend.Action.RemoveStop {train=v.train; stop; player_idx} in
-    false, v, b_action
+    true, v, b_action
   in
   match event, v.selected_station, v.state with
   | Event.MouseMotion mouse, _, _ ->

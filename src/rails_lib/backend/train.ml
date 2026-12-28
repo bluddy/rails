@@ -370,8 +370,18 @@ let set_stop_station stop (x,y) (v:rw t) =
 let remove_stop stop (v:rw t) =
   match stop with
   | `Stop i ->
-      Vector.remove_and_shift v.route i;
-      v
+      let len = Vector.length v.route in
+      if i < 0 || i >= len || len <= 1 then v
+      else begin
+        Vector.remove_and_shift v.route i;
+        let new_len = Vector.length v.route in
+        let stop =
+          if i < v.stop then v.stop - 1
+          else if v.stop >= new_len then 0
+          else v.stop
+        in
+        {v with stop}
+      end
   | `Priority -> {v with priority_stop=None}
 
 let toggle_stop_wait stop (v:rw t) =
