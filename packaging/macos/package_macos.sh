@@ -26,6 +26,26 @@ chmod +x "$MACOS_DIR/rails"
 if [ -f "$LAUNCHER_PATH" ]; then
     cp "$LAUNCHER_PATH" "$MACOS_DIR/rails-launcher"
     chmod +x "$MACOS_DIR/rails-launcher"
+    BOGUE_SHARE=""
+    if command -v opam >/dev/null 2>&1; then
+        OPAM_SHARE="$(opam var share 2>/dev/null || true)"
+        if [ -n "$OPAM_SHARE" ] && [ -d "$OPAM_SHARE/bogue/themes" ]; then
+            BOGUE_SHARE="$OPAM_SHARE/bogue/themes"
+        fi
+    fi
+    if [ -n "$BOGUE_SHARE" ]; then
+        echo "==> Bundling Bogue themes from $BOGUE_SHARE"
+        mkdir -p "$RESOURCES_DIR/bogue/themes/common/font-awesome-4.6.3/fonts" \
+                 "$RESOURCES_DIR/bogue/themes/common/font-awesome-4.6.3/less"
+        cp -r "$BOGUE_SHARE/default" "$RESOURCES_DIR/bogue/themes/"
+        cp -r "$BOGUE_SHARE/common/fonts" "$RESOURCES_DIR/bogue/themes/common/"
+        cp "$BOGUE_SHARE/common/font-awesome-4.6.3/fonts/fontawesome-webfont.ttf" \
+           "$RESOURCES_DIR/bogue/themes/common/font-awesome-4.6.3/fonts/"
+        cp "$BOGUE_SHARE/common/font-awesome-4.6.3/less/variables.less" \
+           "$RESOURCES_DIR/bogue/themes/common/font-awesome-4.6.3/less/"
+    else
+        echo "WARNING: Could not find Bogue themes directory; rails-launcher may fail to start." >&2
+    fi
 fi
 
 cp -r "${ROOT_DIR}/shaders" "$RESOURCES_DIR/"

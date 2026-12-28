@@ -1,4 +1,5 @@
 open Containers
+let () = Bogue_init.ensure ()
 module W = Bogue.Widget
 module L = Bogue.Layout
 module Main = Bogue.Main

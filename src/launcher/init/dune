@@ -1,0 +1,3 @@
+(library
+  (name bogue_init)
+  (libraries engine unix))
