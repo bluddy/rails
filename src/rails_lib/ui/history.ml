@@ -88,7 +88,7 @@ let render win v (s:State.t) =
     Iter.iter (fun route_idx ->
       let route = Ai.get_route route_idx b.ai in
       let src, dst = route.Ai.src, route.Ai.dst in
-      let ai = Ai.ai_of_city src b.ai |> Option.get_exn_or "ai_of_city" in
+      let ai = route.Ai.owner in
       let color = Owner.Map.find ai colors in
       match v.phase with
       | Ai {track_idx} when route_idx = v.ai_route_idx ->

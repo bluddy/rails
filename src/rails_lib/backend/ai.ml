@@ -189,9 +189,7 @@ let _route_value city1 city2 ~tilemap ~(params:Params.t) =
 
   (* Simulate earning money on a route *)
 let _route_earn_money route_idx ~stocks ~params main_player_net_worth ~tilemap v =
-  let {src; dst; _} = Vector.get v.routes route_idx in
-  let city1, city2 = src, dst in
-  let player_idx = Option.get_exn_or "AI player idx not found" @@ ai_of_city city1 v in
+  let {owner=player_idx; src=city1; dst=city2; _} = Vector.get v.routes route_idx in
   let ai_player = Owner.Map.find player_idx v.ais in
   let value = _route_value city1 city2 ~tilemap ~params in
   let div = if city_has_rate_war city1 v || city_has_rate_war city2 v then 6 else 3 in
@@ -580,8 +578,8 @@ let _try_to_build_station ~tilemap ~stations ~tracks ~cities ~params ~city ~ai_i
       in
       {ai_player with expand_ctr}
     in
-    let src_city, tgt_city = match ai_player.build_order with
-      | Some (city1, city2) when owned_by_player -> city1, city2
+    let src_tgt_opt = match ai_player.build_order with
+      | Some (city1, city2) when owned_by_player -> Some (city1, city2)
       | _ ->
         let find_closest_ai_city_to_other_city ~src_city ~ai =
           LocMap.fold (fun tgt_city city_ai acc ->
@@ -596,17 +594,18 @@ let _try_to_build_station ~tilemap ~stations ~tracks ~cities ~params ~city ~ai_i
           None
           |> Option.map snd
         in
-        let src_city = find_closest_ai_city_to_other_city ~src_city:city ~ai:ai_idx
-          |> Option.get_exn_or "missing closest AI city"
-        in
-        src_city, city
+        find_closest_ai_city_to_other_city ~src_city:city ~ai:ai_idx
+        |> Option.map (fun src_city -> src_city, city)
     in
+    match src_tgt_opt with
+    | None -> `Update v
+    | Some (src_city, tgt_city) ->
     let src_loc, tgt_loc = src_city, tgt_city in
     let dist = Utils.classic_dist src_loc tgt_loc in
     let is_home_city = U.equal_loc src_city ai_player.city1 in
     let combined_check =
         owned_by_player ||
-        let first_check = ai_player.track_length <= 48 || not @@ Climate.strong params.Params.climate || is_home_city in
+        let first_check = ai_player.track_length <= 48 || not (Climate.strong params.Params.climate) || is_home_city in
         let demand_supply =Tilemap.demand_supply_sum src_loc tilemap ~range:2 in 
         let city_check = demand_supply > 0 in
         let route_value_dist_check =
@@ -1069,7 +1068,7 @@ let _delete_city_rate_war city ai_idx tilemap v =
   (* Delete all routes with these cities *)
   let has_city city = List.mem ~eq:U.equal_loc city cities_to_delete in
   Vector.filter_in_place (fun route ->
-    not @@ has_city route.src || has_city route.dst) v.routes;
+    not (has_city route.src || has_city route.dst)) v.routes;
   (* Delete from map *)
   List.iter (fun city ->
     match Tilemap.find_enemy_station_near city ~player_idx:ai_idx tilemap with

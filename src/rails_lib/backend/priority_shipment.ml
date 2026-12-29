@@ -30,8 +30,8 @@ let _create random stations cycle =
     let dst_loc = Station_map.nth dst_i stations in
     let src_station = Station_map.get_exn src_loc stations in
     let dest_station = Station_map.get_exn dst_loc stations in
-    if not @@ Station.is_proper_station src_station ||
-       not @@ Station.is_proper_station dest_station then None
+    if not (Station.is_proper_station src_station) ||
+       not (Station.is_proper_station dest_station) then None
     else
       (* Check distance *)
       let dist = Utils.classic_dist src_loc dst_loc in

@@ -48,7 +48,7 @@ let render win (s:State.t) =
   Iter.fold (fun (x, y) year ->
     let x, y =
       Station_map.fold (fun station (x, y) ->
-        if Station.is_proper_station station && not @@ Station.has_suffix station && year = Station.get_year_built station then (
+        if Station.is_proper_station station && not (Station.has_suffix station) && year = Station.get_year_built station then (
           let city = Station.get_city station |> Option.get_exn_or "city" in
           let city_s = Cities.name_of_loc city b.cities in
           write_g ~x ~y ~tag_color:Ega.bred @@ sp "%d: |service to %s.|" year city_s;
