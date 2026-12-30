@@ -58,20 +58,23 @@ let find_fx_table code =
 let extract_voice_seq_pairs code start_off max_len =
   let limit = min (String.length code) (start_off + max_len) in
   let rec loop i acc =
-    if i + 6 > limit then List.rev acc
+    if i + 1 > limit then List.rev acc
     else
-      (* Stop if we hit retf (0xCB) or another fx entry's jmp (0xE9) after pairs *)
       let b0 = u8 code i in
-      if b0 = 0xCB && not (List.is_empty acc) then List.rev acc
-      else if b0 = 0x8D && u8 code (i + 1) = 0x1E && u8 code (i + 4) = 0x8D && u8 code (i + 5) = 0x0E then
+      (* Stop if we hit retf (0xCB), ret (0xC3), or jmp near (0xE9) after pairs *)
+      if (b0 = 0xCB || b0 = 0xC3 || b0 = 0xE9) && not (List.is_empty acc) then List.rev acc
+      else if i + 8 <= limit && b0 = 0x8D && u8 code (i + 1) = 0x1E && u8 code (i + 4) = 0x8D && u8 code (i + 5) = 0x0E then
         let voice_off = u16 code (i + 2) in
         let seq_off = u16 code (i + 6) in
         let next_i = i + 8 in
-        (* If followed by E9 (jmp), that's the end of this handler *)
-        if next_i < limit && u8 code next_i = 0xE9 then
-          List.rev ((voice_off, seq_off) :: acc)
-        else
-          loop next_i ((voice_off, seq_off) :: acc)
+        (* Skip 3-byte call rel16 (E8 xx xx) so its offset bytes aren't misread as opcodes *)
+        let next_i =
+          if next_i + 3 <= limit && u8 code next_i = 0xE8 then next_i + 3
+          else next_i
+        in
+        loop next_i ((voice_off, seq_off) :: acc)
+      else if b0 = 0xE8 && i + 3 <= limit then
+        loop (i + 3) acc
       else
         loop (i + 1) acc
   in
@@ -132,15 +135,27 @@ let load path =
   (* Collect all voice/seq pairs per fx handler *)
   let raw_pairs = Array.map (fun p -> extract_voice_seq_pairs code p 96) raw_ptrs in
 
-  (* Determine base voice offset (minimum voice offset across all pairs) *)
-  let base_voice =
+  (* Determine base voice offset and struct stride (0x18 for ASOUND.RR, 0x1E for RSOUND.RR) *)
+  let voice_offs =
     Array.fold_left
       (fun acc pairs ->
-        List.fold_left (fun a (v, _) -> min a v) acc pairs)
-      max_int raw_pairs
+        List.fold_left (fun a (v, _) -> v :: a) acc pairs)
+      [] raw_pairs
+    |> List.sort_uniq ~cmp:Int.compare
+  in
+  let base_voice = match voice_offs with v :: _ -> v | [] -> max_int in
+  let voice_stride =
+    let rec min_diff best = function
+      | a :: (b :: _ as rest) ->
+          let d = b - a in
+          min_diff (if d > 0 && d < best then d else best) rest
+      | _ -> best
+    in
+    let d = min_diff max_int voice_offs in
+    if d < max_int then d else 0x1E
   in
   let to_voice_seq (v, seq_off) =
-    let voice = if base_voice < max_int then (v - base_voice) / 0x1E else 0 in
+    let voice = if base_voice < max_int then (v - base_voice) / voice_stride else 0 in
     { voice = max 0 (min 7 voice); seq_off }
   in
 

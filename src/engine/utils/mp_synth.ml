@@ -139,10 +139,10 @@ module Opl2 = struct
 
   let program_change t ~voice ~program =
     if voice >= 0 && voice < 9 then begin
-      let off = t.patches_off + program * 22 in
-      if off + 22 <= String.length t.data then begin
+      let off = t.patches_off + program * 44 in
+      if off + 44 <= String.length t.data then begin
         load_operator t mod_ops.(voice) off;
-        (* Carrier or feedback *)
+        load_operator t car_ops.(voice) (off + 22);
         let fb = (u8 t.data (off + 10) land 0x07) lsl 1 in
         let conn = if u8 t.data (off + 13) = 0 then 1 else 0 in
         write t (0xC0 + voice) (fb lor conn)
@@ -153,7 +153,7 @@ module Opl2 = struct
     if voice >= 0 && voice < 9 then begin
       let reg = 0x40 + car_ops.(voice) in
       let ksl = t.shadow.(reg) land 0xC0 in
-      let tl = 0x3F - (volume land 0x3F) in
+      let tl = 0x3F - max 0 (min 63 volume) in
       write t reg (ksl lor tl)
     end
 
@@ -172,7 +172,7 @@ module Opl2 = struct
       t.fnums.(voice) <- fnum;
       write t (0xA0 + voice) (fnum land 0xFF);
       write t (0xB0 + voice) (0x20 lor (oct lsl 2) lor ((fnum lsr 8) land 0x03));
-      set_volume t ~voice ~volume:(vel land 0x3F)
+      set_volume t ~voice ~volume:(max 0 (min 63 vel))
     end
 
   let set_bend t ~voice ~bend =
