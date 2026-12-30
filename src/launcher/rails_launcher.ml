@@ -746,9 +746,20 @@ let () =
               Mutex.unlock jukebox_mutex;
               W.set_text jb_status "Stopped"
           | None -> ());
+      let jb_backend = ref !state.audio_backend in
+      let jb_backend_choices = [ Audio_opl2; Audio_mt32 ] in
+      let jb_backend_labels = [| "OPL2 (AdLib)"; "MT-32 (Munt)" |] in
+      let jb_backend_idx = match !jb_backend with Audio_mt32 -> 1 | _ -> 0 in
+      let jb_backend_select =
+        Select.create jb_backend_labels jb_backend_idx ~action:(fun i ->
+            jb_backend := List.nth jb_backend_choices i;
+            state := { !state with audio_backend = !jb_backend })
+      in
       let jukebox_tab =
         L.tower ~margins:8 ~sep:6
           [
+            L.flat ~align:Draw.Center ~sep:8
+              [ L.resident (W.label ~style:bold_style "Backend:"); jb_backend_select ];
             L.flat ~sep:6
               [
                 L.tower ~sep:4 (List.map make_btn col1);

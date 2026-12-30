@@ -1,81 +1,82 @@
 open Containers
 
 (** Named sound/music entries corresponding to the Railroad Tycoon
-    ASOUND.RR / RSOUND.RR jump table (indices 0..22). *)
+    ASOUND.RR / RSOUND.RR jump table (indices 0..22).
+    Names marked (IDA) are verified against GAME.EXE call sites. *)
 type fx =
-  | Stop_all                (* 0 *)
-  | Stop_music              (* 1: sets next_seq = 0x0000 to stop cleanly *)
-  | Title_theme             (* 2 *)
-  | Train_whistle_fanfare   (* 3: 4-way rotating whistle/chug *)
-  | Crossing_bell           (* 4 *)
-  | Delivery_bell_very_low  (* 5 *)
-  | Delivery_bell_low       (* 6 *)
-  | Delivery_bell_mid       (* 7 *)
-  | Fiscal_end_main         (* 8 *)
-  | Alarm_bell              (* 9 *)
-  | Track_build             (* 10 *)
-  | Track_remove            (* 11 *)
-  | Delivery_bell_high      (* 12 *)
-  | Train_woosh             (* 13: pitch-shifted puff/woosh *)
-  | Station_build           (* 14 *)
-  | Train_chug_seq          (* 15: multi-note horn/chug sequence *)
-  | Stock_ticker            (* 16 *)
-  | Short_chime             (* 17 *)
-  | Alt_song                (* 18 *)
-  | Fiscal_end_short        (* 19: 4-way rotating short end-period songs *)
-  | Long_alarm              (* 20 *)
-  | Train_horn_long         (* 21 *)
-  | Train_horn_short        (* 22 *)
+  | Stop_all                (* 0: train_station_animate exit (IDA) *)
+  | Stop_music              (* 1: sets next_seq to stop cleanly (IDA) *)
+  | Title_theme             (* 2: TITLEM.PAN main theme *)
+  | Train_whistle_fanfare   (* 3: inaugurate_service / train_enter_station (IDA) *)
+  | Train_woosh_loop        (* 4: train_station_animate looping woosh (IDA) *)
+  | Fx_05_hit               (* 5: short low hit/thump *)
+  | Fx_06_single_woosh      (* 6: single woosh *)
+  | Fx_07_screech           (* 7: ear-piercing screech/brake *)
+  | Fiscal_end_main         (* 8: end of fiscal period main song *)
+  | Fx_09_alarm_loop        (* 9: looping alarm bell *)
+  | Track_build             (* 10: track_build (IDA) *)
+  | Track_remove            (* 11: track remove *)
+  | Track_build_error       (* 12: track_build_check_funds (IDA) *)
+  | Delivery_bell           (* 13: ui_train_arrival_write_message single bell (IDA) *)
+  | Train_horn_long         (* 14: train_enter_station long horn (IDA) *)
+  | Station_build_hammer    (* 15: building hammer blows *)
+  | Stock_ticker            (* 16: broker stock ticker *)
+  | Explosion               (* 17: low explosion / crash *)
+  | Alt_song                (* 18: alternate long song *)
+  | Fiscal_end_short        (* 19: 4-way rotating short end-period songs (IDA) *)
+  | Fx_20_long_rumble       (* 20: long low tone/rumble *)
+  | Fx_21_chime             (* 21: short chime *)
+  | Fx_22_pop               (* 22: short low pop *)
 
 let fx_to_int = function
   | Stop_all -> 0
   | Stop_music -> 1
   | Title_theme -> 2
   | Train_whistle_fanfare -> 3
-  | Crossing_bell -> 4
-  | Delivery_bell_very_low -> 5
-  | Delivery_bell_low -> 6
-  | Delivery_bell_mid -> 7
+  | Train_woosh_loop -> 4
+  | Fx_05_hit -> 5
+  | Fx_06_single_woosh -> 6
+  | Fx_07_screech -> 7
   | Fiscal_end_main -> 8
-  | Alarm_bell -> 9
+  | Fx_09_alarm_loop -> 9
   | Track_build -> 10
   | Track_remove -> 11
-  | Delivery_bell_high -> 12
-  | Train_woosh -> 13
-  | Station_build -> 14
-  | Train_chug_seq -> 15
+  | Track_build_error -> 12
+  | Delivery_bell -> 13
+  | Train_horn_long -> 14
+  | Station_build_hammer -> 15
   | Stock_ticker -> 16
-  | Short_chime -> 17
+  | Explosion -> 17
   | Alt_song -> 18
   | Fiscal_end_short -> 19
-  | Long_alarm -> 20
-  | Train_horn_long -> 21
-  | Train_horn_short -> 22
+  | Fx_20_long_rumble -> 20
+  | Fx_21_chime -> 21
+  | Fx_22_pop -> 22
 
 let fx_of_int = function
   | 0 -> Some Stop_all
   | 1 -> Some Stop_music
   | 2 -> Some Title_theme
   | 3 -> Some Train_whistle_fanfare
-  | 4 -> Some Crossing_bell
-  | 5 -> Some Delivery_bell_very_low
-  | 6 -> Some Delivery_bell_low
-  | 7 -> Some Delivery_bell_mid
+  | 4 -> Some Train_woosh_loop
+  | 5 -> Some Fx_05_hit
+  | 6 -> Some Fx_06_single_woosh
+  | 7 -> Some Fx_07_screech
   | 8 -> Some Fiscal_end_main
-  | 9 -> Some Alarm_bell
+  | 9 -> Some Fx_09_alarm_loop
   | 10 -> Some Track_build
   | 11 -> Some Track_remove
-  | 12 -> Some Delivery_bell_high
-  | 13 -> Some Train_woosh
-  | 14 -> Some Station_build
-  | 15 -> Some Train_chug_seq
+  | 12 -> Some Track_build_error
+  | 13 -> Some Delivery_bell
+  | 14 -> Some Train_horn_long
+  | 15 -> Some Station_build_hammer
   | 16 -> Some Stock_ticker
-  | 17 -> Some Short_chime
+  | 17 -> Some Explosion
   | 18 -> Some Alt_song
   | 19 -> Some Fiscal_end_short
-  | 20 -> Some Long_alarm
-  | 21 -> Some Train_horn_long
-  | 22 -> Some Train_horn_short
+  | 20 -> Some Fx_20_long_rumble
+  | 21 -> Some Fx_21_chime
+  | 22 -> Some Fx_22_pop
   | _ -> None
 
 let fx_to_string = function
@@ -83,25 +84,25 @@ let fx_to_string = function
   | Stop_music -> "Stop_music"
   | Title_theme -> "Title_theme"
   | Train_whistle_fanfare -> "Train_whistle_fanfare"
-  | Crossing_bell -> "Crossing_bell"
-  | Delivery_bell_very_low -> "Delivery_bell_very_low"
-  | Delivery_bell_low -> "Delivery_bell_low"
-  | Delivery_bell_mid -> "Delivery_bell_mid"
+  | Train_woosh_loop -> "Train_woosh_loop"
+  | Fx_05_hit -> "Fx_05_hit"
+  | Fx_06_single_woosh -> "Fx_06_single_woosh"
+  | Fx_07_screech -> "Fx_07_screech"
   | Fiscal_end_main -> "Fiscal_end_main"
-  | Alarm_bell -> "Alarm_bell"
+  | Fx_09_alarm_loop -> "Fx_09_alarm_loop"
   | Track_build -> "Track_build"
   | Track_remove -> "Track_remove"
-  | Delivery_bell_high -> "Delivery_bell_high"
-  | Train_woosh -> "Train_woosh"
-  | Station_build -> "Station_build"
-  | Train_chug_seq -> "Train_chug_seq"
+  | Track_build_error -> "Track_build_error"
+  | Delivery_bell -> "Delivery_bell"
+  | Train_horn_long -> "Train_horn_long"
+  | Station_build_hammer -> "Station_build_hammer"
   | Stock_ticker -> "Stock_ticker"
-  | Short_chime -> "Short_chime"
+  | Explosion -> "Explosion"
   | Alt_song -> "Alt_song"
   | Fiscal_end_short -> "Fiscal_end_short"
-  | Long_alarm -> "Long_alarm"
-  | Train_horn_long -> "Train_horn_long"
-  | Train_horn_short -> "Train_horn_short"
+  | Fx_20_long_rumble -> "Fx_20_long_rumble"
+  | Fx_21_chime -> "Fx_21_chime"
+  | Fx_22_pop -> "Fx_22_pop"
 
 type voice_seq = {
   voice : int;

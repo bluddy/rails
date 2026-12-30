@@ -924,8 +924,9 @@ let handle_event (s:State.t) v (event:Event.t) time =
     | BuildTrain state ->
         let state2, status, action = Build_train.handle_event s state event time in
         let v = if state2 =!= state then {v with mode=BuildTrain(state2)} else v in
-        if Utils.is_exit status then
-          {v with mode=Normal}, action
+        if Utils.is_exit status then (
+          Sound.stop_music s.sound;
+          {v with mode=Normal}, action)
         else
           v, action
 
@@ -972,7 +973,9 @@ let handle_event (s:State.t) v (event:Event.t) time =
 
     | NewGoodDeliveryPickup state ->
       begin match New_delivery_pickup.handle_event state event with
-      | _, `Exit -> {v with mode=Normal}, nobaction
+      | _, `Exit ->
+          Sound.stop_music s.sound;
+          {v with mode=Normal}, nobaction
       | state2, `Stay when state2 === state -> v, nobaction
       | state2, `Stay -> {v with mode=NewGoodDeliveryPickup(state2)}, nobaction
       end
@@ -1098,6 +1101,7 @@ let handle_msgs (s:State.t) v ui_msgs =
     | BuildTrain(`AddCars _) ->
       begin match ui_msg with
         | Ui_msg.TrainBuilt idx ->
+          Sound.stop_music s.sound;
           let state = Train_report.make s idx in
           {v with mode=TrainReport state}
         | _ -> v
@@ -1591,7 +1595,8 @@ let handle_tick (s:State.t) v time is_cycle =
                  let sound_times = (Money.to_int msg.msg.revenue) / C.Sound.bell_per_money in
                  let bell = Sound.Sound.random_delivery_bell s.backend.random in
                  Sound.play_sound ~loop:sound_times ~time:200 bell s.sound;
-                 Sound.queue_sound bell s.sound;
+                 if not (Sound.is_synth s.sound) then
+                   Sound.queue_sound bell s.sound;
                  msg.sound_played <- true;
               );
               msg.time <- msg.time - 1;

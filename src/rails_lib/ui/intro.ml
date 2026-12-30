@@ -32,12 +32,12 @@ let make (s:State.t) =
     TransitionScreen trans in
   let modes = (add_transition None `LogoMicroprose)::[] in
   let modes = (add_transition (Some `LogoMicroprose) `LogoMPS)::modes in
-  let modes = (add_transition (Some `LogoMPS) `Credits)::modes in
-  let modes = (GenericScreen {render_fn=make_render_fn `Credits; timeout=Some 0})::modes in
   let modes =
     let file = Engine.Paths.data_file "TITLEM.PAN" in
     let sound = Sound.Music.Main_theme in
     Animation(Sound.pani_create s.sound ~sound file)::modes in
+  let modes = (add_transition None `Credits)::modes in
+  let modes = (GenericScreen {render_fn=make_render_fn `Credits; timeout=Some 0})::modes in
   match List.rev modes with
   | x::xs -> {mode=x; next_modes=xs}
   | _ -> assert false

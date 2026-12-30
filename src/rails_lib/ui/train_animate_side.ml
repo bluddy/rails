@@ -29,6 +29,7 @@ let init ?x (s:State.t) ~engine ~cars ~station ~rail ~paused =
     paused;
     station;
     honked=false;
+    woosh_playing=false;
   }
 
 let pause v = {v with paused=true}
@@ -129,11 +130,15 @@ let handle_tick (s:State.t) v time =
 
     | `Front ->
         if not v.paused then (
-          if v.ctr mod 7 = 0 then (
-            Sound.play_sound Sound.Sound.Train_woosh s.sound
+          if not v.woosh_playing then (
+            Sound.play_sound Sound.Sound.Train_woosh s.sound;
+            v.woosh_playing <- true
           );
           v.ctr <- v.ctr + 1;
           v.x <- v.x + 1;
+        ) else if v.woosh_playing then (
+          Sound.stop_music s.sound;
+          v.woosh_playing <- false
         );
         v
   )

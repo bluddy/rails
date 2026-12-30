@@ -28,19 +28,19 @@ module Sound = struct
     Random.choose_return [Delivery_bell_high; Delivery_bell_low; Delivery_bell_mid; Delivery_bell_very_low] r
 
   let fx_of_sound = function
-    | Delivery_bell_very_low -> Engine.Mp_driver.Delivery_bell_very_low
-    | Delivery_bell_low -> Engine.Mp_driver.Delivery_bell_low
-    | Delivery_bell_mid -> Engine.Mp_driver.Delivery_bell_mid
-    | Delivery_bell_high -> Engine.Mp_driver.Delivery_bell_high
+    | Delivery_bell_very_low -> Engine.Mp_driver.Delivery_bell
+    | Delivery_bell_low -> Engine.Mp_driver.Delivery_bell
+    | Delivery_bell_mid -> Engine.Mp_driver.Delivery_bell
+    | Delivery_bell_high -> Engine.Mp_driver.Delivery_bell
     | Track_build -> Engine.Mp_driver.Track_build
     | Track_remove -> Engine.Mp_driver.Track_remove
-    | Station_build -> Engine.Mp_driver.Train_chug_seq
-    | Train_woosh -> Engine.Mp_driver.Train_woosh
-    | Train_horn -> Engine.Mp_driver.Station_build
-    | Train_horn_short -> Engine.Mp_driver.Train_horn_short
-    | Train_horn_long -> Engine.Mp_driver.Station_build
-    | Train_horn_very_long -> Engine.Mp_driver.Station_build
-    | Train_horn_double -> Engine.Mp_driver.Station_build
+    | Station_build -> Engine.Mp_driver.Station_build_hammer
+    | Train_woosh -> Engine.Mp_driver.Train_woosh_loop
+    | Train_horn -> Engine.Mp_driver.Train_horn_long
+    | Train_horn_short -> Engine.Mp_driver.Train_whistle_fanfare
+    | Train_horn_long -> Engine.Mp_driver.Train_horn_long
+    | Train_horn_very_long -> Engine.Mp_driver.Train_horn_long
+    | Train_horn_double -> Engine.Mp_driver.Train_horn_long
 
   module Map = Map.Make(struct type nonrec t = t let compare = compare end)
 

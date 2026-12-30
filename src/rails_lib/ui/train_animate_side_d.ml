@@ -9,4 +9,5 @@ type t = {
   station: int * int;
   paused: bool;
   honked: bool;
+  mutable woosh_playing: bool;
 }
