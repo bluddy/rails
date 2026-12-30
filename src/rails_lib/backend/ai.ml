@@ -865,7 +865,7 @@ let financial_text ~cities ~region ui_msg v =
         "%s\n\
         %s %d,000 shares of\n\
         treasury stock.\n\
-        Price %s to %s.00/share.\n"
+        Price %s to %s.00/share."
         (name ai_idx)
         (if buy then "adds" else "sells")
         C.num_buy_shares
@@ -874,25 +874,24 @@ let financial_text ~cities ~region ui_msg v =
   | AiTakesOutBond{ai_idx; _} ->
       Printf.sprintf
         "%s\n\
-        takes out %s loan.\n" (* NOTE: always 500, even in west us *)
+        takes out %s loan." (* NOTE: always 500, even in west us *)
         (name ai_idx)
         (Money.print ~region C.bond_value)
   | AiSellsPlayerStock {ai_idx; _} ->
       Printf.sprintf
         "%s\n\
         sells %d,000 shares of\n\
-        your stock.\n"
+        your stock."
         (name ai_idx)
         C.num_buy_shares
   | AiBuysPlayerStock {ai_idx; takeover; _} ->
       Printf.sprintf
         "%s\n\
         buys %d,000 shares of\n\
-        your stock!\n\
-        %s"
+        your stock!%s"
         (name ai_idx)
         C.num_buy_shares
-        (if takeover then "Your RR has been\nTAKEN OVER!\n" else "")
+        (if takeover then "\nYour RR has been\nTAKEN OVER!" else "")
   | _ -> ""
 
 let ai_financial_routines ~ai_idx ~stocks ~cycle ~player_cash ~(params:Params.t) v =

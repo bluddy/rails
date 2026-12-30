@@ -21,6 +21,7 @@ let init ?pickup ?delivery (s:State.t) good loc engine cars =
   let anim =
     Train_animate_side.init s ~x ~engine ~cars ~paused:false ~station:loc ~rail:`Front
   in
+  Sound.play_sound Sound.Sound.Train_horn s.sound;
   {
     anim;
     finished;

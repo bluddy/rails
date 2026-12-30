@@ -90,7 +90,7 @@ module Opl2 = struct
   let car_ops = [| 0x03; 0x04; 0x05; 0x0B; 0x0C; 0x0D; 0x13; 0x14; 0x15 |]
 
   let fnum_table =
-    [| 0x157; 0x16B; 0x181; 0x198; 0x1B0; 0x1CA; 0x1E5; 0x202; 0x220; 0x241; 0x263; 0x287 |]
+    [| 0x200; 0x21E; 0x23F; 0x261; 0x285; 0x2AB; 0x2D4; 0x2FF; 0x32D; 0x35D; 0x390; 0x3C7 |]
 
   let write t reg v =
     let v = v land 0xFF in
@@ -160,14 +160,16 @@ module Opl2 = struct
   let notes_off t ~voice =
     if voice >= 0 && voice < 9 then begin
       let reg = 0xB0 + voice in
-      write t reg (t.shadow.(reg) land 0xDF)
+      write t reg (t.shadow.(reg) land 0xDF);
+      (* Advance one chip cycle so Nuked-OPL3 latches key-off even if note_on follows immediately *)
+      ignore (Nuked_opl3.generate t.chip)
     end
 
   let note_on t ~voice ~note ~vel =
     if voice >= 0 && voice < 9 && note > 0 then begin
       notes_off t ~voice;
       let semi = note mod 12 in
-      let oct = max 0 (min 7 ((note / 12) - 1)) in
+      let oct = max 0 (min 7 (note / 12)) in
       let fnum = fnum_table.(semi) in
       t.fnums.(voice) <- fnum;
       write t (0xA0 + voice) (fnum land 0xFF);

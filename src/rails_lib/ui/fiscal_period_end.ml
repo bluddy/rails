@@ -70,7 +70,7 @@ let create_stock_eval stock_data (s:State.t) =
     sp
     "%s %s per share\n\
     Profit:%s Cash:%s\n\
-    Net Worth:%s Track: %d miles\n"
+    Net Worth:%s Track: %d miles"
     (B.get_name player_idx b)
     (Stock_market.share_price player_idx b.stocks |> price_s)
     (Player.get_profit player |> money_s)
@@ -89,10 +89,10 @@ let create_stock_eval stock_data (s:State.t) =
         (stock_price_diff_s_ ~split ~region:b.params.region from_ to_ player_idx)
       in
       let text2 = match fired with
-        | `Fired -> " --------- DISSOLVED ---------\n"
+        | `Fired -> " --------- DISSOLVED ---------"
         | _ -> sp
           "Profit:%s Cash:%s\n\
-          Net worth:%s Track: %d miles\n"
+          Net worth:%s Track: %d miles"
           (Ai.calc_profit player_idx b.ai |> money_s)
           (Ai.get_cash player_idx b.ai |> money_s)
           (Ai.get_net_worth player_idx b.ai |> money_s)

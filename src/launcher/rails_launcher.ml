@@ -653,7 +653,116 @@ let () =
       ]
   in
 
-  let tabs = Tabs.create ~expand:true [ ("General", general_tab); ("Display", display_tab) ] in
+  let tabs_list =
+    [ ("General", general_tab); ("Display", display_tab) ]
+  in
+  let debug_mode = Array.exists (String.equal "--debug") Sys.argv in
+  let jukebox_sound : Engine.Sound.t option ref = ref None in
+  let jukebox_backend_ref : Engine.Sound.backend option ref = ref None in
+  let jukebox_mutex = Mutex.create () in
+  let jukebox_thread_started = ref false in
+  let jukebox_running = ref true in
+  let start_jukebox_thread () =
+    if not !jukebox_thread_started then begin
+      jukebox_thread_started := true;
+      ignore
+        (Thread.create
+           (fun () ->
+             while !jukebox_running do
+               Mutex.lock jukebox_mutex;
+               (try Option.iter Engine.Sound.handle_tick !jukebox_sound with _ -> ());
+               Mutex.unlock jukebox_mutex;
+               Thread.delay 0.01
+             done)
+           ())
+    end
+  in
+  let get_or_init_jukebox_sound () =
+    let desired_backend =
+      match !state.audio_backend with
+      | Audio_auto -> Engine.Sound.Auto
+      | Audio_mt32 -> Engine.Sound.Mt32
+      | Audio_opl2 -> Engine.Sound.Opl2
+      | Audio_ogg -> Engine.Sound.Ogg
+    in
+    match !jukebox_sound, !jukebox_backend_ref with
+    | Some s, Some b
+      when (match b, desired_backend with
+            | Engine.Sound.Auto, Engine.Sound.Auto
+            | Engine.Sound.Mt32, Engine.Sound.Mt32
+            | Engine.Sound.Opl2, Engine.Sound.Opl2
+            | Engine.Sound.Ogg, Engine.Sound.Ogg -> true
+            | _ -> false) -> Some s
+    | _ ->
+        let dtxt = String.trim (W.get_text data_input) in
+        if not (String.is_empty dtxt) then Unix.putenv "RAILS_DATA_DIR" dtxt;
+        let rtxt = String.trim (W.get_text rom_input) in
+        if not (String.is_empty rtxt) then Unix.putenv "RAILS_ROM_DIR" rtxt;
+        (try
+           let s = Engine.Sound.init ~backend:desired_backend () in
+           Mutex.lock jukebox_mutex;
+           jukebox_sound := Some s;
+           jukebox_backend_ref := Some desired_backend;
+           Mutex.unlock jukebox_mutex;
+           start_jukebox_thread ();
+           Some s
+         with _ -> None)
+  in
+  let tabs_list =
+    if not debug_mode then tabs_list
+    else
+      let jb_status = W.label ~size:12 "Click any FX to play (uses current Audio & Data Dir settings)" in
+      let all_fx =
+        List.init 23 (fun i ->
+            match Engine.Mp_driver.fx_of_int i with
+            | Some fx -> (i, fx)
+            | None -> (i, Engine.Mp_driver.Stop_all))
+      in
+      let play_one i fx =
+        match get_or_init_jukebox_sound () with
+        | None -> W.set_text jb_status "Failed to initialize audio (check Data Dir)"
+        | Some s ->
+            Mutex.lock jukebox_mutex;
+            Engine.Sound.stop_music s;
+            Engine.Sound.play_fx fx s;
+            Mutex.unlock jukebox_mutex;
+            W.set_text jb_status
+              (Printf.sprintf "Playing fx[%d]: %s" i (Engine.Mp_driver.fx_to_string fx))
+      in
+      let make_btn (i, fx) =
+        let label = Printf.sprintf "%2d: %s" i (Engine.Mp_driver.fx_to_string fx) in
+        let btn = W.button label in
+        W.on_button_release btn ~release:(fun _ -> play_one i fx);
+        L.resident ~w:210 btn
+      in
+      let col1, rest1 = List.take_drop 8 all_fx in
+      let col2, col3 = List.take_drop 8 rest1 in
+      let stop_btn = W.button "Stop All" in
+      W.on_button_release stop_btn ~release:(fun _ ->
+          match !jukebox_sound with
+          | Some s ->
+              Mutex.lock jukebox_mutex;
+              Engine.Sound.stop_music s;
+              Mutex.unlock jukebox_mutex;
+              W.set_text jb_status "Stopped"
+          | None -> ());
+      let jukebox_tab =
+        L.tower ~margins:8 ~sep:6
+          [
+            L.flat ~sep:6
+              [
+                L.tower ~sep:4 (List.map make_btn col1);
+                L.tower ~sep:4 (List.map make_btn col2);
+                L.tower ~sep:4 (List.map make_btn col3);
+              ];
+            L.flat ~align:Draw.Center ~sep:8
+              [ L.resident stop_btn; L.resident ~w:420 jb_status ];
+          ]
+      in
+      tabs_list @ [ ("Jukebox", jukebox_tab) ]
+  in
+
+  let tabs = Tabs.create ~expand:true tabs_list in
 
   let root_layout =
     L.tower ~margins:12 ~sep:8
@@ -747,4 +856,5 @@ let () =
       | Error _ -> ()
     end
   in
-  Main.run ~before_display board
+  Main.run ~before_display board;
+  jukebox_running := false

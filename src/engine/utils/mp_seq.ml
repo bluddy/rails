@@ -138,9 +138,11 @@ module Make (S : SYNTH) = struct
           run_fx t fx_idx (List.nth branches idx)
         end
 
-  let play_fx t n =
+  let play_fx_id t n =
     let tbl = t.driver.Mp_driver.fx_table in
     if n >= 0 && n < Array.length tbl then run_fx t n tbl.(n)
+
+  let play_fx t fx = play_fx_id t (Mp_driver.fx_to_int fx)
 
   let voice_tick t voice_idx =
     let v = t.voices.(voice_idx) in

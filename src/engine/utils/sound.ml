@@ -227,13 +227,18 @@ let init ?(backend = Auto) () =
         synth_engine=No_synth;
       }
 
-let play_fx n v =
+let play_fx fx v =
   if not v.enabled then ()
   else
     match v.synth_engine with
-    | Synth_mt32 { seq; _ } -> Mt32_seq.play_fx seq n
-    | Synth_opl2 { seq; _ } -> Opl2_seq.play_fx seq n
+    | Synth_mt32 { seq; _ } -> Mt32_seq.play_fx seq fx
+    | Synth_opl2 { seq; _ } -> Opl2_seq.play_fx seq fx
     | No_synth -> ()
+
+let play_fx_id n v =
+  match Mp_driver.fx_of_int n with
+  | Some fx -> play_fx fx v
+  | None -> Printf.eprintf "Warning: Unknown FX id %d\n%!" n
 
 let play_sound ?(loop=0) ?time sound v =
   if not v.enabled then ()
@@ -306,7 +311,7 @@ let pani_create ?dump ?debug ?input ?sound ?exit_on_done sound_engine filename =
         play_music=(fun () ->
           Option.iter (fun s -> play_music s sound_engine) sound);
         stop_music=(fun () -> stop_music sound_engine);
-        play_fx=(fun n -> play_fx n sound_engine);
+        play_fx=(fun n -> play_fx_id n sound_engine);
         tick=tick_fn;
       }
     else

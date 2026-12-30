@@ -1,5 +1,108 @@
 open Containers
 
+(** Named sound/music entries corresponding to the Railroad Tycoon
+    ASOUND.RR / RSOUND.RR jump table (indices 0..22). *)
+type fx =
+  | Stop_all                (* 0 *)
+  | Stop_music              (* 1: sets next_seq = 0x0000 to stop cleanly *)
+  | Title_theme             (* 2 *)
+  | Train_whistle_fanfare   (* 3: 4-way rotating whistle/chug *)
+  | Crossing_bell           (* 4 *)
+  | Delivery_bell_very_low  (* 5 *)
+  | Delivery_bell_low       (* 6 *)
+  | Delivery_bell_mid       (* 7 *)
+  | Fiscal_end_main         (* 8 *)
+  | Alarm_bell              (* 9 *)
+  | Track_build             (* 10 *)
+  | Track_remove            (* 11 *)
+  | Delivery_bell_high      (* 12 *)
+  | Train_woosh             (* 13: pitch-shifted puff/woosh *)
+  | Station_build           (* 14 *)
+  | Train_chug_seq          (* 15: multi-note horn/chug sequence *)
+  | Stock_ticker            (* 16 *)
+  | Short_chime             (* 17 *)
+  | Alt_song                (* 18 *)
+  | Fiscal_end_short        (* 19: 4-way rotating short end-period songs *)
+  | Long_alarm              (* 20 *)
+  | Train_horn_long         (* 21 *)
+  | Train_horn_short        (* 22 *)
+
+let fx_to_int = function
+  | Stop_all -> 0
+  | Stop_music -> 1
+  | Title_theme -> 2
+  | Train_whistle_fanfare -> 3
+  | Crossing_bell -> 4
+  | Delivery_bell_very_low -> 5
+  | Delivery_bell_low -> 6
+  | Delivery_bell_mid -> 7
+  | Fiscal_end_main -> 8
+  | Alarm_bell -> 9
+  | Track_build -> 10
+  | Track_remove -> 11
+  | Delivery_bell_high -> 12
+  | Train_woosh -> 13
+  | Station_build -> 14
+  | Train_chug_seq -> 15
+  | Stock_ticker -> 16
+  | Short_chime -> 17
+  | Alt_song -> 18
+  | Fiscal_end_short -> 19
+  | Long_alarm -> 20
+  | Train_horn_long -> 21
+  | Train_horn_short -> 22
+
+let fx_of_int = function
+  | 0 -> Some Stop_all
+  | 1 -> Some Stop_music
+  | 2 -> Some Title_theme
+  | 3 -> Some Train_whistle_fanfare
+  | 4 -> Some Crossing_bell
+  | 5 -> Some Delivery_bell_very_low
+  | 6 -> Some Delivery_bell_low
+  | 7 -> Some Delivery_bell_mid
+  | 8 -> Some Fiscal_end_main
+  | 9 -> Some Alarm_bell
+  | 10 -> Some Track_build
+  | 11 -> Some Track_remove
+  | 12 -> Some Delivery_bell_high
+  | 13 -> Some Train_woosh
+  | 14 -> Some Station_build
+  | 15 -> Some Train_chug_seq
+  | 16 -> Some Stock_ticker
+  | 17 -> Some Short_chime
+  | 18 -> Some Alt_song
+  | 19 -> Some Fiscal_end_short
+  | 20 -> Some Long_alarm
+  | 21 -> Some Train_horn_long
+  | 22 -> Some Train_horn_short
+  | _ -> None
+
+let fx_to_string = function
+  | Stop_all -> "Stop_all"
+  | Stop_music -> "Stop_music"
+  | Title_theme -> "Title_theme"
+  | Train_whistle_fanfare -> "Train_whistle_fanfare"
+  | Crossing_bell -> "Crossing_bell"
+  | Delivery_bell_very_low -> "Delivery_bell_very_low"
+  | Delivery_bell_low -> "Delivery_bell_low"
+  | Delivery_bell_mid -> "Delivery_bell_mid"
+  | Fiscal_end_main -> "Fiscal_end_main"
+  | Alarm_bell -> "Alarm_bell"
+  | Track_build -> "Track_build"
+  | Track_remove -> "Track_remove"
+  | Delivery_bell_high -> "Delivery_bell_high"
+  | Train_woosh -> "Train_woosh"
+  | Station_build -> "Station_build"
+  | Train_chug_seq -> "Train_chug_seq"
+  | Stock_ticker -> "Stock_ticker"
+  | Short_chime -> "Short_chime"
+  | Alt_song -> "Alt_song"
+  | Fiscal_end_short -> "Fiscal_end_short"
+  | Long_alarm -> "Long_alarm"
+  | Train_horn_long -> "Train_horn_long"
+  | Train_horn_short -> "Train_horn_short"
+
 type voice_seq = {
   voice : int;
   seq_off : int;
@@ -63,11 +166,27 @@ let extract_voice_seq_pairs code start_off max_len =
       let b0 = u8 code i in
       (* Stop if we hit retf (0xCB), ret (0xC3), or jmp near (0xE9) after pairs *)
       if (b0 = 0xCB || b0 = 0xC3 || b0 = 0xE9) && not (List.is_empty acc) then List.rev acc
+      (* Pair: lea bx, [voice]; lea cx, [seq] *)
       else if i + 8 <= limit && b0 = 0x8D && u8 code (i + 1) = 0x1E && u8 code (i + 4) = 0x8D && u8 code (i + 5) = 0x0E then
         let voice_off = u16 code (i + 2) in
         let seq_off = u16 code (i + 6) in
         let next_i = i + 8 in
-        (* Skip 3-byte call rel16 (E8 xx xx) so its offset bytes aren't misread as opcodes *)
+        let next_i =
+          if next_i + 3 <= limit && u8 code next_i = 0xE8 then next_i + 3
+          else next_i
+        in
+        loop next_i ((voice_off, seq_off) :: acc)
+      (* Conditional pair (e.g. ASOUND.RR fx[3]): lea bx, [voice]; cmp byte [bx], 0; jne +7; lea cx, [seq] *)
+      else if
+        i + 13 <= limit
+        && b0 = 0x8D && u8 code (i + 1) = 0x1E
+        && u8 code (i + 4) = 0x80 && u8 code (i + 5) = 0x3F && u8 code (i + 6) = 0x00
+        && u8 code (i + 7) = 0x75 && u8 code (i + 8) = 0x07
+        && u8 code (i + 9) = 0x8D && u8 code (i + 10) = 0x0E
+      then
+        let voice_off = u16 code (i + 2) in
+        let seq_off = u16 code (i + 11) in
+        let next_i = i + 13 in
         let next_i =
           if next_i + 3 <= limit && u8 code next_i = 0xE8 then next_i + 3
           else next_i
@@ -159,10 +278,21 @@ let load path =
     { voice = max 0 (min 7 voice); seq_off }
   in
 
+  let is_next_seq_handler p =
+    let limit = min (String.length code - 3) (p + 20) in
+    let rec scan i =
+      if i >= limit then false
+      else if u8 code i = 0x89 && u8 code (i + 1) = 0x4F && (u8 code (i + 2) = 0x0C || u8 code (i + 2) = 0x12) then
+        true
+      else scan (i + 1)
+    in
+    scan p
+  in
+
   let fx_table =
     Array.mapi
       (fun i p ->
-        if i = 0 then Stop
+        if i = 0 || is_next_seq_handler p then Stop
         else
           (* Check for 4-way rotating jump table: 2E 8B 1E .. .. 83 E3 0E 2E FF A7 <tbl> *)
           let is_jump_tbl =

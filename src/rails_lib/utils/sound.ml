@@ -28,19 +28,19 @@ module Sound = struct
     Random.choose_return [Delivery_bell_high; Delivery_bell_low; Delivery_bell_mid; Delivery_bell_very_low] r
 
   let fx_of_sound = function
-    | Delivery_bell_very_low -> 5
-    | Delivery_bell_low -> 6
-    | Delivery_bell_mid -> 7
-    | Delivery_bell_high -> 12
-    | Track_build -> 10
-    | Track_remove -> 11
-    | Station_build -> 14
-    | Train_woosh -> 13
-    | Train_horn -> 15
-    | Train_horn_short -> 22
-    | Train_horn_long -> 21
-    | Train_horn_very_long -> 15
-    | Train_horn_double -> 15
+    | Delivery_bell_very_low -> Engine.Mp_driver.Delivery_bell_very_low
+    | Delivery_bell_low -> Engine.Mp_driver.Delivery_bell_low
+    | Delivery_bell_mid -> Engine.Mp_driver.Delivery_bell_mid
+    | Delivery_bell_high -> Engine.Mp_driver.Delivery_bell_high
+    | Track_build -> Engine.Mp_driver.Track_build
+    | Track_remove -> Engine.Mp_driver.Track_remove
+    | Station_build -> Engine.Mp_driver.Train_chug_seq
+    | Train_woosh -> Engine.Mp_driver.Train_woosh
+    | Train_horn -> Engine.Mp_driver.Station_build
+    | Train_horn_short -> Engine.Mp_driver.Train_horn_short
+    | Train_horn_long -> Engine.Mp_driver.Station_build
+    | Train_horn_very_long -> Engine.Mp_driver.Station_build
+    | Train_horn_double -> Engine.Mp_driver.Station_build
 
   module Map = Map.Make(struct type nonrec t = t let compare = compare end)
 
@@ -65,10 +65,10 @@ module Music = struct
   let of_string str = Utils.upper_first str |> of_string
 
   let fx_of_music = function
-    | Main_theme -> Some 2
-    | End_period_song_main -> Some 8
-    | Broker -> Some 16
-    | End_period_short_1 | End_period_short_2 | End_period_short_3 | End_period_short_4 -> Some 19
+    | Main_theme -> Some Engine.Mp_driver.Title_theme
+    | End_period_song_main -> Some Engine.Mp_driver.Fiscal_end_main
+    | Broker -> Some Engine.Mp_driver.Stock_ticker
+    | End_period_short_1 | End_period_short_2 | End_period_short_3 | End_period_short_4 -> Some Engine.Mp_driver.Fiscal_end_short
     | Anim_bridge_metal | Anim_bridge_wood | Anim_train_sink -> None
 
   module Map = Map.Make(struct type nonrec t = t let compare = compare end)
