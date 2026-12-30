@@ -15,19 +15,26 @@ type state =
 
 type t = {
   old_render_fn: (R.window -> unit);
+  new_render_fn: (R.window -> unit);
   transition: R.Transition.t;  (* also stores new render_fn *)
   wait_time: int; (* in secs *)
   state: state;
+  mutable needs_capture: bool;
 }
 
-let make win random ~wait_time ~old_render_fn ~render_fn =
+let make ?(lazy_old=false) win random ~wait_time ~old_render_fn ~render_fn =
   let transition = R.Transition.make win random in
-  (* Set the final image *)
-  R.Transition.render_offscreen win old_render_fn render_fn transition;
+  if not lazy_old then
+    R.Transition.render_offscreen win old_render_fn render_fn transition;
   let state = Static {until=None} in
-  {old_render_fn; transition; state; wait_time}
+  {old_render_fn; new_render_fn=render_fn; transition; state; wait_time; needs_capture=lazy_old}
 
-let render win v = match v.state with
+let render win v =
+  if v.needs_capture then begin
+    v.needs_capture <- false;
+    R.Transition.render_offscreen win v.old_render_fn v.new_render_fn v.transition
+  end;
+  match v.state with
   | Static _ -> v.old_render_fn win
   | Animating _ ->
      R.Transition.render win v.transition
