@@ -250,7 +250,7 @@ let run ?(debug = false) ?(debug_modules = []) ?load ?zoom ~adjust_ar ~audio ?(a
     in
     Printf.printf " done.\n";
 
-    state, Mainloop.{
+    state, Plus_page.attach state Mainloop.{
       handle_event=handle_event win;
       handle_tick=handle_tick win;
       render=render win;

@@ -60,6 +60,7 @@ type menu_action =
     | `Balance_sheet
     | `Income_statement
     | `Train_income
+    | `Plus_page
     | `Stocks
     | `Accomplishments
     | `Efficiency_report
@@ -130,6 +131,7 @@ and 'state mode =
   | FindCity of Find_city.t
   (* A screen with only rendering and no interaction *)
   | GenericScreen of {
+      report: [`Fiscal | `RateWar | `Council | `Career | `Stocks | `Awards | `Efficiency];
       render_fn: R.window -> 'state -> unit;
       send_delayed_fn: bool;
       start_fn: 'state -> unit;
@@ -145,8 +147,9 @@ let is_normal_mode = function
   | Normal -> true
   | _ -> false
 
-let make_generic_screen ?(send_delayed=false) ?(start_fn=fun _ -> ()) render_fn =
+let make_generic_screen ?(report=`Fiscal) ?(send_delayed=false) ?(start_fn=fun _ -> ()) render_fn =
   GenericScreen {
+    report;
     render_fn;
     send_delayed_fn=send_delayed;
     start_fn;
