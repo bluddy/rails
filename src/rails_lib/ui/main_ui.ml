@@ -88,7 +88,7 @@ let main_menu fonts ~h ~w region =
   in
   let reports_menu =
     let open MsgBox in
-    make ~fonts ~x:112 ~y:8
+    make ~fonts ~x:112 ~y:8 @@
     [
       make_entry "&Balance Sheet" @@ `Action `Balance_sheet;
       make_entry "&Income Statement (F5)" @@ `Action `Income_statement;
@@ -97,7 +97,7 @@ let main_menu fonts ~h ~w region =
       make_entry "&Accomplishments" @@ `Action `Accomplishments;
       make_entry "&Efficiency" @@ `Action `Efficiency_report;
       make_entry "&History" @@ `Action `History;
-    ]
+    ] @ (if Plus_page.available then [make_entry "&Plus Page (F11)" @@ `Action `Plus_page] else [])
   in
   let options =
     let check_option opt (s:State.t) =
@@ -1121,11 +1121,11 @@ let handle_msgs (s:State.t) v ui_msgs =
             let background = make_generic_screen Fiscal_period_end.render_bg in
             let modes = [] in
             let modes = List.fold_left (fun acc rate_war_msg ->
-              let mode = make_generic_screen @@ Fiscal_end_rate_war.render rate_war_msg in
+              let mode = make_generic_screen ~report:`RateWar @@ Fiscal_end_rate_war.render rate_war_msg in
               let acc = mode::acc in
               match rate_war_msg.winner with
               | `Player | `Ai ->
-                   let mode = make_generic_screen @@ Fiscal_end_rate_war.render_council rate_war_msg in
+                   let mode = make_generic_screen ~report:`Council @@ Fiscal_end_rate_war.render_council rate_war_msg in
                    mode::acc
               | `None -> acc)
               modes rate_wars
@@ -1165,7 +1165,7 @@ let handle_msgs (s:State.t) v ui_msgs =
               | Some job ->
                   (* New job offer *)
                   let render_fn = Job_offer.create job s |> Job_offer.render in
-                  (make_generic_screen render_fn)::modes
+                  (make_generic_screen ~report:`Career render_fn)::modes
               | None -> modes
             in
             set_modes (List.rev modes) v
@@ -1547,14 +1547,15 @@ let handle_menu menu_action ~player_idx s b v =
   | On (`Train_income) ->
       let state = Train_income_report.create s in
       {v with mode=TrainIncome state}, nobaction
+  | On `Plus_page -> Plus_page.show (); v, nobaction
   | On (`Stocks) ->
-      {v with mode=make_generic_screen Stock_graph.render}, nobaction
+      {v with mode=make_generic_screen ~report:`Stocks Stock_graph.render}, nobaction
   | On (`Accomplishments) ->
-      {v with mode=make_generic_screen Accomplishments.render}, nobaction
+      {v with mode=make_generic_screen ~report:`Awards Accomplishments.render}, nobaction
   | On (`History) ->
       {v with mode=History (History.create s)}, nobaction
   | On (`Efficiency_report) ->
-      {v with mode=make_generic_screen Efficiency_report.render}, nobaction
+      {v with mode=make_generic_screen ~report:`Efficiency Efficiency_report.render}, nobaction
   | On (`Call_broker) ->
       v, [B.Action.CallBroker{player_idx}]
   | On (`Name_rr) ->
