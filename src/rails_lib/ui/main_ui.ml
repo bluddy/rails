@@ -1255,7 +1255,7 @@ let handle_msgs (s:State.t) v ui_msgs =
              from %s\n\
              to %s\n\
             "
-            (Train.Id.to_int a.train_idx)
+            (Train.Id.to_int a.train_idx + 1)
             (Station_map.get_exn a.src b.stations |> Station.get_name)
             (Station_map.get_exn a.dst b.stations |> Station.get_name)
           in

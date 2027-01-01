@@ -371,6 +371,13 @@ module Train_update = struct
 
   let _exit_station ~(idx:Train.Id.t) ~cycle (v:t) (train: rw Train.t) stations (track:Track.t) loc =
     Log.debug (fun f -> f "exit_station");
+    (* Route changes can leave the current station as our destination. Move on to the next stop *)
+    let train = match train.priority_stop with
+      | None ->
+          let _, stop = Train.check_increment_stop loc train in
+          [%up {train with stop}]
+      | Some _ -> train
+    in
     let compute_dir_to_dest graph =
       (* This is expensive *)
       let dest = Train.get_dest train in
