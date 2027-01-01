@@ -32,7 +32,11 @@ let make_backend () =
   let stations =
     List.map (fun (x, y) -> Backend.Action.BuildStation {x; y; kind=`Depot; player_idx; sell_stock=false}) [a; b; c]
   in
+  (* Backend.default is shared, so all mutable data must be created here *)
   {Backend.default with
+    params=R.Params.make ();
+    random=R.Utils.Random.State.make [|0|];
+    ai=R.Ai.default ();
     map;
     track=R.Trackmap.empty width height;
     graph=R.Track_graph.make ();
@@ -47,6 +51,8 @@ let make_backend () =
 let build_train = Backend.Action.BuildTrain {engine=Grasshopper; cars=[]; station=a; player_idx}
 let set_stop stop station = Backend.Action.SetStopStation {train; stop; station; player_idx}
 let remove_stop i = Backend.Action.RemoveStop {train; stop=`Stop i; player_idx}
+let toggle_wait stop = Backend.Action.TrainToggleStopWait {train; stop; player_idx}
+let set_signal cmd = Backend.Action.StationSetSignal {x=fst a; y=snd a; dir=Dir.Right; cmd}
 
 let print_train v =
   let t = Backend.get_train train player_idx v in
@@ -82,6 +88,51 @@ let%expect_test "replacing the first destination before departure skips the curr
   [%expect {|
     route=[A;C] stop=0 priority=- dest=A traveling=false
     route=[A;C] stop=1 priority=- dest=C traveling=true |}]
+
+let%expect_test "wait setting of the new destination is used when skipping the current station" =
+  depart [remove_stop 0; set_stop (`Stop 1) c; toggle_wait 1];
+  [%expect {|
+    route=[A;C] stop=0 priority=- dest=A traveling=false
+    route=[A;C] stop=1 priority=- dest=C traveling=false
+    |}];
+  (* Waiting at the skipped stop has no effect *)
+  depart [remove_stop 0; set_stop (`Stop 1) c; toggle_wait 0];
+  [%expect {|
+    route=[A;C] stop=0 priority=- dest=A traveling=false
+    route=[A;C] stop=1 priority=- dest=C traveling=true
+    |}]
+
+let%expect_test "route change while waiting for a full load or at a signal" =
+  let depart_after_change ~before ~after =
+    let v = make_backend () |> handle (build_train::before) |> run 1 in
+    print_train v;
+    handle ([remove_stop 0; set_stop (`Stop 1) c] @ after) v |> run 1 |> print_train
+  in
+  depart_after_change ~before:[toggle_wait 0] ~after:[];
+  [%expect {|
+    route=[B;A] stop=0 priority=- dest=B traveling=false
+    route=[A;C] stop=1 priority=- dest=C traveling=true
+    |}];
+  depart_after_change ~before:[set_signal `Hold] ~after:[set_signal `Normal];
+  [%expect {|
+    route=[B;A] stop=0 priority=- dest=B traveling=false
+    route=[A;C] stop=1 priority=- dest=C traveling=true
+    |}]
+
+let%expect_test "consecutive stops at the current station are all skipped" =
+  depart [remove_stop 0; set_stop (`Stop 1) b; set_stop (`Stop 2) a; set_stop (`Stop 3) c; remove_stop 1];
+  [%expect {|
+    route=[A;A;C] stop=0 priority=- dest=A traveling=false
+    route=[A;A;C] stop=2 priority=- dest=C traveling=true
+    |}]
+
+let%expect_test "only stops at the current station are still impossible" =
+  depart [remove_stop 0; set_stop (`Stop 1) b; set_stop (`Stop 2) a; remove_stop 1];
+  [%expect {|
+    route=[A;A] stop=0 priority=- dest=A traveling=false
+    Impossible route from A to A
+    route=[A;A] stop=0 priority=- dest=A traveling=true
+    |}]
 
 let%expect_test "single stop at the current station is still impossible" =
   depart [remove_stop 0];

@@ -371,13 +371,6 @@ module Train_update = struct
 
   let _exit_station ~(idx:Train.Id.t) ~cycle (v:t) (train: rw Train.t) stations (track:Track.t) loc =
     Log.debug (fun f -> f "exit_station");
-    (* Route changes can leave the current station as our destination. Move on to the next stop *)
-    let train = match train.priority_stop with
-      | None ->
-          let _, stop = Train.check_increment_stop loc train in
-          [%up {train with stop}]
-      | Some _ -> train
-    in
     let compute_dir_to_dest graph =
       (* This is expensive *)
       let dest = Train.get_dest train in
@@ -538,6 +531,7 @@ module Train_update = struct
               in
               if Train.is_traveling train then
                 (* No stopping at this station *)
+                let train = Train.skip_stops_at loc train in
                 let train, stations, active_stations, new_msgs = _exit_station ~idx ~cycle v train stations track loc in
                 train, stations, data, active_stations, new_msgs @ ui_msgs
               else
@@ -551,6 +545,8 @@ module Train_update = struct
 
           | LoadingAtStation _ ->
               (* Done loading/unloading. Check if we can exit the station *)
+              (* Skip stops first, since the wait setting belongs to the next stop *)
+              let train = Train.skip_stops_at loc train in
               let wait_at_stop, _ = Train.get_next_stop train in
               let train, stations, active_stations, ui_msgs = match wait_at_stop with
                 | `Wait -> {train with state=Train.WaitingForFullLoad}, stations, [], []
@@ -560,6 +556,7 @@ module Train_update = struct
 
           | WaitingForFullLoad when Train.is_full train ->
               (* Done waiting for full load *)
+              let train = Train.skip_stops_at loc train in
               let train, stations, active_stations, ui_msgs = _exit_station ~idx ~cycle v train stations track loc in
               train, stations, None, active_stations, ui_msgs
 
@@ -597,6 +594,7 @@ module Train_update = struct
               let dispatcher_ops = B_options.dispatcher_ops v.params.options in
               let can_go, _ = Station.can_train_go ~dispatcher_ops dir station in
               if can_go then
+                let train = Train.skip_stops_at loc train in
                 let train, stations, active_stations, ui_msgs = _exit_station ~idx ~cycle v train stations track loc in
                 train, stations, None, active_stations, ui_msgs
               else
