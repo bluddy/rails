@@ -1571,7 +1571,12 @@ let handle_menu menu_action ~player_idx s b v =
       v, [B.Action.DoubleTrack{x=v.view.const_box_x; y=v.view.const_box_y; double; player_idx}]
   | Off (`Options option) ->
       {v with view=Mapview.update_option option false v.view}, nobaction
-  | On ((`Repeat_message | `Upgrade_bridge | `Reality_level _| `Display _ ) as ma) ->
+  | On (`Display zoom) ->
+      (match zoom with
+       | Mapview_d.Zoom2 _ | Mapview_d.Zoom3 _ -> Mapview.flush_draw_buffer v.view
+       | _ -> ());
+      {v with view=Mapview.set_zoom zoom v.view}, nobaction
+  | On ((`Repeat_message | `Upgrade_bridge | `Reality_level _) as ma) ->
       Printf.printf "Unhandled message %s\n" (show_menu_action ma);
       v, nobaction
   | _ -> v, nobaction
