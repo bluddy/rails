@@ -192,3 +192,34 @@ let%expect_test "route that starts and ends at the same station" =
     route=[B;A;B] stop=1 priority=- dest=A traveling=true
     route=[B;A;B] stop=2 priority=- dest=B traveling=false
     |}]
+
+let%expect_test "route change before the first departure doesn't move the train" =
+  let print_location v =
+    let t = Backend.get_train train player_idx v in
+    Printf.printf "train at (%d,%d) in %s\n" t.x t.y (station_name (t.x / C.tile_w, t.y / C.tile_h))
+  in
+  let v = make_backend () in
+  let station = Backend.get_station a v |> Option.get_exn_or "no station" in
+  Printf.printf "engine shop at A: %b\n" (R.Station.has_upgrade station R.Station.EngineShop);
+  let v = handle [build_train] v in
+  print_location v;
+  print_train v;
+  let v = handle [set_stop (`Stop 0) c; set_stop (`Stop 1) b] v in
+  print_location v;
+  print_train v;
+  let v = run 1 v in
+  print_location v;
+  print_train v;
+  (* The train continues between the new stops *)
+  run_and_print_dests 1000 v;
+  [%expect {|
+    engine shop at A: true
+    train at (72,88) in A
+    route=[B;A] stop=0 priority=- dest=B traveling=false
+    train at (72,88) in A
+    route=[C;B] stop=0 priority=- dest=C traveling=false
+    train at (73,88) in A
+    route=[C;B] stop=0 priority=- dest=C traveling=true
+    route=[C;B] stop=1 priority=- dest=B traveling=false
+    route=[C;B] stop=0 priority=- dest=C traveling=false
+    |}]
