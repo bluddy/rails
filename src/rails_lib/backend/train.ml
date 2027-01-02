@@ -475,6 +475,19 @@ let check_increment_stop (x,y) v =
   | _ ->
       v.priority_stop, v.stop
 
+let skip_stops_at loc v =
+  (* Route changes can leave the train's current station as its next regular stop.
+     Move on to the first stop elsewhere. If there is none, the stop doesn't change *)
+  let len = Vector.length v.route in
+  let rec find_stop i n =
+    let _, (stop:stop) = Vector.get v.route i in
+    if n > 0 && Utils.eq_xy loc (stop.x, stop.y) then find_stop ((i + 1) mod len) (n - 1)
+    else i
+  in
+  match v.priority_stop with
+  | None -> {v with stop=find_stop v.stop len}
+  | Some _ -> v
+
 let car_delivery_ton_miles ~loc ~car ~region =
   let dist = Utils.dist region loc (Car.get_source car) in
   let dist_amount = dist * (Car.get_amount car) in
